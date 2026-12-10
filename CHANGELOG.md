@@ -10,6 +10,10 @@
 - Barrows Loot has a larger resize grip, marked by a diagonal RuneScape arrow over the bottom-right corner.
 - Loot tooltips anchor to their scrolled rows, and run headings show a two-column list with slain bosses crossed out.
 
+### Additions
+
+- Added icon for the Plugin Hub ribbon.
+
 ### Fixes
 
 - Fixed an error on reload or when opening the plugin from the Plugin Hub that could prevent the Barrows overview from appearing.
