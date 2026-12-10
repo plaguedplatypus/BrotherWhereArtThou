@@ -1,4 +1,5 @@
-local bosses = require("barrows/bosses").displayOrder
+-- Captures chest inventory snapshots and reconciles them into the current history entry.
+local bosses = require("src/barrows/bosses").displayOrder
 
 local chest = {}
 

@@ -1,4 +1,4 @@
-local bosses = require("barrows/bosses").byId
+local bosses = require("src/barrows/bosses").byId
 
 local mounds = {}
 

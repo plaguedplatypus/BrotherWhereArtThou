@@ -1,14 +1,19 @@
-local accountStore = require("barrows/accountStore")
-local run = require("barrows/run")
-local barrowsPanel = require("ui/barrowsPanel")
-local dock = require("ui/dock")
-local hoverTip = require("ui/hoverTip")
-local loot = require("ui/loot")
-local mounds = require("ui/mounds")
-local puzzle = require("ui/puzzle")
-local sarcophagus = require("ui/sarcophagus")
-local tunnels = require("ui/tunnels")
+local accountStore = require("src/storage/accountStore")
+local lootHistory = require("src/barrows/lootHistory")
+local run = require("src/barrows/run")
+local barrowsPanel = require("src/game/barrowsPanel")
+local dock = require("src/ui/panels/dock")
+local compactTooltip = require("src/ui/components/compactTooltip")
+local dragCapture = require("src/ui/components/dragCapture")
+local loot = require("src/ui/panels/lootPanel")
+local mounds = require("src/overlays/mounds")
+local puzzle = require("src/game/puzzle")
+local sarcophagus = require("src/overlays/sarcophagus")
+local tunnelRoutes = require("src/navigation/tunnelRoutes")
+local tunnels = require("src/overlays/tunnels")
 
+-- One saved record is loaded in place on account changes. The tracker and
+-- history operations own their fields while UI consumers read the record.
 local data = {}
 accountStore.load(data)
 local accountKey
@@ -25,7 +30,7 @@ end
 local function scanOverlays()
     mounds.scan()
     sarcophagus.scan()
-    tunnels.scan()
+    tunnelRoutes.scan(data.selected)
 end
 
 -- Swap accounts before reading kill flags or processing queued dock actions.
@@ -46,8 +51,31 @@ local function queue(action)
     pending[#pending + 1] = action
 end
 
-run.start(data, save, dock.invalidate)
-dock.start(data, run.status, queue, save)
+local function onLootChanged(newEntry)
+    if newEntry then loot.resetScroll() end
+    loot.invalidate()
+end
+
+local function openLoot()
+    loot.open(data.lootRuns)
+end
+
+run.start(data, save, dock.invalidate, onLootChanged)
+dock.start(data, run.status, queue, openLoot, {
+    setShowLinzaKC = function(checked)
+        data.showLinzaKC = checked
+        save()
+    end,
+    setShowCombatStyles = function(checked)
+        data.showCombatStyles = checked
+        save()
+    end,
+    resetLinzaKills = run.resetLinzaKills,
+    clearLoot = function()
+        lootHistory.clear(data)
+        save()
+    end,
+})
 mounds.start(data)
 sarcophagus.start(data)
 tunnels.start(data)
@@ -88,6 +116,8 @@ Event.Logic.Subscribe("barrowsTunnelLogic", function()
     end
     dock.update()
     loot.update(data.lootRuns)
+    dragCapture.update()
+    compactTooltip.update()
     mounds.update()
     puzzle.update()
     sarcophagus.update()
@@ -110,8 +140,7 @@ function PluginShutdown()
     puzzle.stop()
     sarcophagus.stop()
     tunnels.stop()
-    hoverTip.hide()
+    tunnelRoutes.reset()
     loot.destroy()
     dock.stop()
-    hoverTip.stop()
 end

@@ -1,13 +1,13 @@
-local bosses = require("barrows/bosses")
-local chest = require("barrows/chest")
-local barrowsPanel = require("ui/barrowsPanel")
-local loot = require("ui/loot")
+-- Reconciles Barrows progression, kill counts, and chest capture with the client.
+local bosses = require("src/barrows/bosses")
+local chest = require("src/barrows/chest")
+local barrowsPanel = require("src/game/barrowsPanel")
 
 local run = {}
 -- The dock reads this status. A nil count means the game has yet to supply it.
 local status = { akrisaeQuestKnown = false, linzaQuestKnown = false }
 run.status = status
-local data, save, invalidate
+local data, save, onStatusChanged, onLootChanged
 local sarcophagusTimeoutTicks = 500
 local sarcophagusPollTicks = 5
 local resyncIntervalTicks = 50
@@ -34,7 +34,7 @@ end
 local function clearRun()
     -- Inventory updates can arrive before the last kill flag is reconciled.
     -- Save the final slain list before resetting the live run.
-    if chest.recordSlain(data) then loot.invalidate() end
+    if chest.recordSlain(data) then onLootChanged() end
     data.selected = nil
     data.slain = {}
     data.chestOpen = false
@@ -78,7 +78,7 @@ local function syncSlain()
             and ritual.hasFinishedQuest ~= nil then
             if not status.akrisaeQuestKnown then
                 status.akrisaeQuestKnown = true
-                invalidate()
+                onStatusChanged()
             end
             if data.showAkrisae ~= ritual.hasFinishedQuest then
                 data.showAkrisae = ritual.hasFinishedQuest
@@ -94,7 +94,7 @@ local function syncSlain()
             and kindred.hasFinishedQuest ~= nil then
             if not status.linzaQuestKnown then
                 status.linzaQuestKnown = true
-                invalidate()
+                onStatusChanged()
             end
             if data.showLinza ~= kindred.hasFinishedQuest then
                 data.showLinza = kindred.hasFinishedQuest
@@ -182,7 +182,7 @@ local function syncBarrowsCount()
     local count = kills + prestige * killsPerPrestige
     if count ~= status.barrowsCount then
         status.barrowsCount = count
-        invalidate()
+        onStatusChanged()
     end
 end
 
@@ -206,8 +206,16 @@ local function checkTunnelPrompt()
     end
 end
 
-function run.start(sharedData, saveRun, invalidateDock)
-    data, save, invalidate = sharedData, saveRun, invalidateDock
+-- Notify the controller synchronously before saving. Loot changes carry true
+-- only when the capture appended a new run to the history.
+function run.start(sharedData, saveRun, statusChanged, lootChanged)
+    data, save, onStatusChanged, onLootChanged = sharedData, saveRun, statusChanged, lootChanged
+end
+
+function run.resetLinzaKills()
+    data.linzaKills = 0
+    -- Keep linzaCounted while her kill flag is active to avoid recounting it.
+    save()
 end
 
 -- Account changes clear transient readings. The account store reloads data in place.
@@ -226,9 +234,8 @@ end
 
 local function captureChest()
     local changed, newEntry = chest.capture(data)
-    if newEntry then loot.resetScroll() end
+    if changed or newEntry then onLootChanged(newEntry) end
     if changed then
-        loot.invalidate()
         save()
     end
 end
@@ -286,7 +293,7 @@ function run.update()
     local creatures = barrowsPanel.read()
     if creatures ~= nil and creatures ~= status.creatureCount then
         status.creatureCount = creatures
-        invalidate()
+        onStatusChanged()
     end
     if sarcophagusTicks > 0 then
         sarcophagusTicks = sarcophagusTicks - 1

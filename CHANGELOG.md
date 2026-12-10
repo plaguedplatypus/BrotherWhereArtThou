@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.0
+
+### Changes
+
+- The Plugin Hub dock, Settings, and Barrows Loot window now use RuneScape's built-in UI. PrettyUI is no longer required.
+- Barrows Loot uses a light, warm bronze tint on RuneScape's stone window border, with a dark textured background and inventory slots. Both loot tabs show up to five slots per row.
+- Reorganized the plugin so Barrows tracking, loot history, and tunnel routes can be maintained independently of the interface.
+- Barrows Loot has a larger resize grip, marked by a diagonal RuneScape arrow over the bottom-right corner.
+- Loot tooltips anchor to their scrolled rows, and run headings show a two-column list with slain bosses crossed out.
+
+### Fixes
+
+- Fixed an error on reload or when opening the plugin from the Plugin Hub that could prevent the Barrows overview from appearing.
+
 ## 1.1.3
 
 - Removed the Hide Plugin Ribbon button from the Plugin Hub dock.

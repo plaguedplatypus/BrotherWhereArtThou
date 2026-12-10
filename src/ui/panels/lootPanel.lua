@@ -1,0 +1,317 @@
+-- Owns the loot tabs, scroll positions, and display of recorded chest history.
+local attachment = require("src/ui/components/attachment")
+local bosses = require("src/barrows/bosses").displayOrder
+local compactTooltip = require("src/ui/components/compactTooltip")
+local lootHistory = require("src/barrows/lootHistory")
+local lootBossTip = require("src/ui/panels/lootBossTip")
+local lootWindow = require("src/ui/windows/lootWindow")
+local scrollView = require("src/ui/components/scrollView")
+
+local loot = {}
+local window, tooltip, panel, panelAttached, view, runs
+local dirty = false
+local activeTab, nextTab = "perRun", nil
+local tabs = { { key = "perRun", label = "Per Run" }, { key = "combined", label = "Combined" } }
+local scrollY = { perRun = 0, combined = 0 }
+local shownWidth, shownHeight
+local resizeWait = 0
+local resizeQuietTicks = 3
+local rows, rowLayer, firstMounted, lastMounted
+local slotSize, columnGap, rowGap = 40, 9, 2
+local gridInset, maxColumns = 9, 5
+local gridWidth = maxColumns * slotSize + (maxColumns - 1) * columnGap + gridInset * 2
+local minContentWidth = gridWidth + scrollView.barWidth
+local titleHeight, tabsHeight = 24, 28
+local scrollStep = 36
+
+function loot.invalidate()
+    dirty = true
+end
+
+-- Start a new chest or a replaced history at the top of both lists.
+function loot.resetScroll()
+    scrollY.perRun, scrollY.combined = 0, 0
+    if view and view.isAttached() then view:SetScrollPosition(0) end
+end
+
+local function clearPanel()
+    if tooltip then tooltip:hide() end
+    if view then
+        scrollY[activeTab] = view.scrollY
+        view:destroy()
+    end
+    if panelAttached and panelAttached() then panel:Destroy() end
+    panel, panelAttached, view = nil, nil, nil
+    rows, rowLayer, firstMounted, lastMounted = nil, nil, nil, nil
+end
+
+local function clearWindow()
+    clearPanel()
+    if tooltip then tooltip:destroy(); tooltip = nil end
+    if window then window:destroy() end
+    window, runs = nil, nil
+    nextTab = nil
+    dirty = false
+    shownWidth, shownHeight, resizeWait = nil, nil, 0
+end
+
+-- Account changes and unload discard the old character's view state.
+function loot.destroy()
+    clearWindow()
+    activeTab = "perRun"
+    scrollY.perRun, scrollY.combined = 0, 0
+end
+
+local function runTitle(entry, index)
+    local title = "Run " .. index
+    local slain = entry.slain
+    local count = 0
+    for _, boss in ipairs(bosses) do
+        if slain[boss.id] then count = count + 1 end
+    end
+    if count == 1 and slain.linza then return title .. "  -  Linza Run" end
+
+    local total = 6 + ((entry.showAkrisae or slain.akrisae) and 1 or 0)
+        + ((entry.showLinza or slain.linza) and 1 or 0)
+    return title .. "  -  Brothers slain: " .. count .. "/" .. total
+end
+
+-- Record logical rows first. Only visible rows need native components,
+-- including when a long saved history exceeds the client's component budget.
+local function makeRows(columns)
+    local result, y = {}, 4
+    local function add(row, height, gap)
+        row.y, row.bottom = y, y + height
+        result[#result + 1] = row
+        y = row.bottom + (gap or 0)
+    end
+    local function grid(items)
+        for first = 1, #items, columns do
+            add({ items = items, firstItem = first, columns = columns }, slotSize, rowGap)
+        end
+    end
+
+    local empty = "No Barrows chest loot recorded yet."
+    if activeTab == "combined" then
+        add({ title = "Current runs: " .. #runs }, titleHeight)
+        if #runs == 0 then add({ title = empty, plain = true }, titleHeight) end
+        grid(lootHistory.combine(runs))
+    elseif #runs == 0 then
+        add({ title = empty, plain = true }, titleHeight)
+    else
+        for index = #runs, 1, -1 do
+            local entry = runs[index]
+            add({ title = runTitle(entry, index), entry = entry }, titleHeight)
+            grid(entry.items)
+            if index > 1 then
+                y = y + 10
+                add({ divider = true }, 1, 11)
+            end
+        end
+    end
+    return result, y + 12
+end
+
+local function text(parent, value, x, y, width, height)
+    local label = ui.Text.new(parent)
+    label:SetPos(x, y)
+    label:SetSize(width, height)
+    label.content = value
+    label.font = id.Font.MUSEO_SANS_15PT_REGULAR
+    label.alignVertical = ui.AlignMode.CENTRE
+    label.clickthrough = true
+    return label
+end
+
+local function drawGrid(canvas, row, y)
+    for column = 1, row.columns do
+        local x = gridInset + (column - 1) * (slotSize + columnGap)
+        canvas:AddSprite(x, y, slotSize, slotSize, id.Sprite.RS3_INVENTORY_SLOT, 0xFFFFFFFF)
+        local item = row.items[row.firstItem + column - 1]
+        local obj = item and config.Obj.FromID(math.floor(item.id))
+        if obj then
+            local slot = ui.Layer.new(rowLayer)
+            slot:SetPos(x, y)
+            slot:SetSize(slotSize, slotSize)
+            slot.clickthrough = false
+            local sprite = ui.Sprite.new(slot)
+            sprite:SetPos(4, 4)
+            sprite:SetSize(32, 32)
+            sprite:SetAssociatedObject(math.tointeger(obj.id))
+            sprite.associatedObjectQuantity = math.tointeger(item.count)
+            sprite.associatedObjectQuantityMode = ui.ObjectQuantityDisplayMode.MULTIPLE
+            sprite.clickthrough = true
+
+            local label = (obj.name or "Unknown item") .. " x" .. item.count
+            view:BindWheel(slot)
+            tooltip:bindText(slot, label, {
+                maxWidth = 190, gap = 3, centerText = true,
+                anchor = function()
+                    local origin = view.viewport.xyGlobal
+                    return origin.x + x, origin.y + row.y - view.scrollY, slotSize, slotSize
+                end,
+            })
+        end
+    end
+end
+
+local function drawTitle(row, y)
+    local height = row.bottom - row.y
+    local label = text(rowLayer, row.title, gridInset, y,
+        math.max(1, view.contentWidth - gridInset * 2), height)
+    label.rgba = row.plain and 0xF4E7D0FF or 0xF2CC79FF
+    if row.entry then
+        label.clickthrough = false
+        label.enabled = true
+        view:BindWheel(label)
+        lootBossTip.bind(tooltip, label, function()
+            local origin = view.viewport.xyGlobal
+            return origin.x + gridInset, origin.y + row.y - view.scrollY, label.width, height
+        end, row.entry)
+    end
+end
+
+-- Find the first visible row by its bottom edge. A thumb drag can jump
+-- anywhere in the history, so this search does not walk the skipped rows.
+local function firstVisible(y)
+    local low, high = 1, #rows + 1
+    while low < high do
+        local middle = (low + high) // 2
+        if rows[middle].bottom <= y then low = middle + 1 else high = middle end
+    end
+    return low
+end
+
+local function renderVisibleRows()
+    local top, bottom = view.scrollY, view.scrollY + view.viewport.height
+    local first = firstVisible(top)
+    local last = first - 1
+    while last < #rows and rows[last + 1].y < bottom do last = last + 1 end
+    if first ~= firstMounted or last ~= lastMounted then
+        tooltip:hide()
+        if rowLayer then rowLayer:Destroy() end
+        rowLayer = nil
+        firstMounted, lastMounted = first, last
+        if last < first then return end
+
+        local origin = rows[first].y
+        local height = rows[last].bottom - origin
+        rowLayer = ui.Layer.new(view.content)
+        rowLayer:SetSize(view.contentWidth, height)
+        view:BindWheel(rowLayer)
+        local canvas = ui.Canvas.new(rowLayer)
+        canvas:SetSize(view.contentWidth, height)
+        canvas.clickthrough = true
+        for index = first, last do
+            local row = rows[index]
+            local y = row.y - origin
+            if row.items then
+                drawGrid(canvas, row, y)
+            elseif row.divider then
+                canvas:AddLine(gridInset, y, math.max(gridInset, view.contentWidth - gridInset), y, 1, 0x77654BFF)
+            else
+                drawTitle(row, y)
+            end
+        end
+    end
+    if rowLayer then rowLayer:SetPos(0, rows[first].y - top) end
+end
+
+local function build(width, height)
+    local wheelTarget = view and not nextTab and view.wheelTarget or nil
+    clearPanel()
+    activeTab = nextTab or activeTab
+    nextTab = nil
+    panel = ui.Layer.new(window.viewport)
+    panelAttached = attachment.track(panel)
+    panel:SetSize(width, height)
+    for index, tab in ipairs(tabs) do
+        local button = ui.Button.new(panel)
+        local buttonWidth = math.max(1, (width - 12) // 2)
+        button:SetPos(4 + (index - 1) * (buttonWidth + 4), 0)
+        button:SetSize(buttonWidth, 24)
+        button.stylesheetID = id.StyleSheet.BUTTON_DEFAULT
+        button.label = tab.label
+        if tab.key == activeTab then
+            local selected = ui.Rectangle.new(panel)
+            selected:SetPos(button.x + 4, 22)
+            selected:SetSize(math.max(1, buttonWidth - 8), 2)
+            selected.fill = true
+            selected.rgba = 0xD9B56EFF
+            selected.clickthrough = true
+        end
+        button:Subscribe(ui.Hook.ONBUTTONPRESSED, function()
+            nextTab = tab.key ~= activeTab and tab.key or nil
+        end)
+    end
+
+    view = scrollView.new(panel, {
+        y = tabsHeight, width = width, height = height - tabsHeight, scrollStep = scrollStep, virtual = true,
+        barBottomInset = window.scrollbarBottomInset,
+        onScroll = function() tooltip:hide() end,
+    }, window.surface, window.isAttached)
+    -- Leave space for the scrollbar when sizing the grid to avoid reflow
+    -- when a new chest makes a previously short list scrollable.
+    local availableWidth = width - scrollView.barWidth - gridInset * 2
+    local columns = math.max(1, math.min(maxColumns, (availableWidth + columnGap) // (slotSize + columnGap)))
+    local contentHeight
+    rows, contentHeight = makeRows(columns)
+    view:SetContentHeight(contentHeight)
+    view:SetScrollPosition(scrollY[activeTab], wheelTarget)
+    shownWidth, shownHeight = width, height
+    resizeWait, dirty = 0, false
+end
+
+local function close(closedWindow)
+    if window ~= closedWindow then return end
+    nextTab = nil
+    tooltip:hide()
+    if view then view:updateInput() end
+end
+
+-- The backpack button opens a draggable, resizable window outside the Hub.
+function loot.open(savedRuns)
+    if window and not window.isAttached() then clearWindow() end
+    if not window then
+        window = lootWindow.new(close, minContentWidth)
+        if not window then return end
+        tooltip = compactTooltip.new(window.surface, window.isAttached)
+        runs, dirty = savedRuns, true
+    end
+    window:show()
+    loot.update(savedRuns)
+end
+
+-- Resize after dragging settles. Process tab changes and row rebuilds on
+-- Logic so a panel never destroys the controls dispatching their own hooks.
+function loot.update(savedRuns)
+    if not window then return end
+    if not window.isAttached() then
+        clearWindow()
+        return
+    end
+    if runs ~= savedRuns then
+        runs = savedRuns
+        loot.resetScroll()
+        dirty = true
+    end
+    if not window.isOpen then return end
+
+    window:update()
+    local width, height = window.viewport.width, window.viewport.height
+    if width < 1 or height <= tabsHeight then return end
+    if width ~= shownWidth or height ~= shownHeight then
+        shownWidth, shownHeight = width, height
+        resizeWait = resizeQuietTicks
+        dirty = true
+    elseif resizeWait > 0 then
+        resizeWait = resizeWait - 1
+    end
+    if not view or not view.isAttached() or nextTab or (resizeWait == 0 and dirty) then
+        build(width, height)
+    end
+    view:updateInput()
+    renderVisibleRows()
+end
+
+return loot

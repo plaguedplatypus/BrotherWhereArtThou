@@ -1,3 +1,4 @@
+-- Builds the Hub controls and requests settings changes on the Logic queue.
 local settings = {}
 
 -- Add a saved dock option. Queue the change so the current page can be rebuilt
@@ -18,17 +19,9 @@ local function option(root, width, y, label, value, queue, change)
 end
 
 -- Show only presentation and Linza KC settings; optional bosses follow quests.
-function settings.build(root, width, run, queue, save)
-    option(root, width, 35, "Show Linza KC", run.showLinzaKC, queue,
-        function(checked)
-            run.showLinzaKC = checked
-            save()
-        end)
-    option(root, width, 70, "Show combat styles", run.showCombatStyles, queue,
-        function(checked)
-            run.showCombatStyles = checked
-            save()
-        end)
+function settings.build(root, width, data, queue, actions)
+    option(root, width, 35, "Show Linza KC", data.showLinzaKC, queue, actions.setShowLinzaKC)
+    option(root, width, 70, "Show combat styles", data.showCombatStyles, queue, actions.setShowCombatStyles)
 
     local reset = ui.Button.new(root)
     reset:SetPos(8, 105)
@@ -43,17 +36,13 @@ function settings.build(root, width, run, queue, save)
             reset.label = "Confirm Reset?"
             return
         end
-        queue(function()
-            run.linzaKills = 0
-            -- Keep linzaCounted while her kill flag is active to avoid recounting it.
-            save()
-        end)
+        queue(actions.resetLinzaKills)
     end)
 
     local count = ui.Text.new(root)
     count:SetPos(8, 145)
     count:SetSize(width - 16, 20)
-    count.content = "Current Linza KC: " .. run.linzaKills
+    count.content = "Current Linza KC: " .. data.linzaKills
     count.font = id.Font.MUSEO_SANS_15PT_REGULAR
     count.clickthrough = true
 
@@ -70,12 +59,7 @@ function settings.build(root, width, run, queue, save)
             clearLoot.label = "Confirm Clear?"
             return
         end
-        queue(function()
-            run.lootRuns = {}
-            -- Keep lootCaptured while this chest is open so its remaining
-            -- rewards do not immediately restore the history being cleared.
-            save()
-        end)
+        queue(actions.clearLoot)
     end)
 end
 

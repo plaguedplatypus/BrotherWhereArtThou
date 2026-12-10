@@ -34,7 +34,7 @@ The puzzle starts without an answer highlight. Try it yourself, or press **HELP*
 
 ## Loot and settings
 
-Use the backpack button in the dock to open loot history.
+Use the backpack button in the Plugin Hub dock to open the native **Barrows Loot** window. 
 
 - **Per Run** shows each recorded Barrows chest separately, newest first. Hover over a run heading to see which bosses were slain.
 - **Combined** adds the saved item quantities together.
@@ -47,7 +47,9 @@ In the dock, use the settings button to show or hide combat style icons and Linz
 
 The plugin hides the game's Barrows panel while active and restores it when unloaded. Run state, loot history, Linza KC, and settings are saved locally for each character display name. A name change starts a separate save.
 
-> The dock and loot window require PrettyUI 1.3.0 or later. The Plugin Hub installs required dependencies.
+## Requirements
+
+Brother Where Art Thou has no required dependencies.
 
 ## Contact and feedback
 
