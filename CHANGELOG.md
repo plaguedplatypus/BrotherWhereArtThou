@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1
+
+### Changes
+
+- Changed background sprites for the modal windows.
+
 ## 1.2.0
 
 ### Changes
