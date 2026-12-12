@@ -14,6 +14,8 @@ function lootWindow.new(onClose, minContentWidth)
     local window = modal.new(host, {
         title = "Barrows Loot",
         style = "stone",
+        titleBar = true,
+        closeButton = true,
         x = host.width // 2 - 220,
         y = host.height // 2 - 200,
         width = minContentWidth + sideInsets,
@@ -24,7 +26,7 @@ function lootWindow.new(onClose, minContentWidth)
     if not window then return nil end
 
     -- Reserve both rims in the frame width so the grid keeps its usable space.
-    local contentTop = modal.headerHeight + contentTopGap
+    local contentTop = window.contentTop + contentTopGap
     local viewport = ui.Layer.new(window.frame)
     viewport:SetPos(modal.borderWidth, contentTop)
     viewport:SetSize(-sideInsets, -contentTop - modal.borderWidth, 1, 1)

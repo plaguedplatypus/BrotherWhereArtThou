@@ -4,7 +4,12 @@
 
 ### Changes
 
-- Changed background sprites for the modal windows.
+- Changed background sprites for the modal window.
+
+### Additions
+
+- The shared legacy and stone modal frames support titleless windows and an optional close button. The titleless stone frame uses mirrored top corners, matching horizontal trim, and adjusted corner and side cap sizing.
+- The shared modal can keep a child dialog above its parent and block input to that parent while the dialog is open.
 
 ## 1.2.0
 
