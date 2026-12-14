@@ -1,12 +1,18 @@
 -- Provides historical loot operations on the character's saved run list.
 local lootHistory = {}
 
--- Sum each run's recorded rewards in newest-first item order. Return fresh
--- item records so callers cannot change the saved chest entries.
+-- Return fresh item totals in newest-first order, the sum of known reward
+-- values, and the number of runs that contributed a value.
 function lootHistory.combine(runs)
     local items, byId = {}, {}
+    local rewardValue, valuedRuns = 0, 0
     for runIndex = #runs, 1, -1 do
-        for _, item in ipairs(runs[runIndex].items) do
+        local run = runs[runIndex]
+        if run.rewardValue ~= nil then
+            rewardValue = rewardValue + run.rewardValue
+            valuedRuns = valuedRuns + 1
+        end
+        for _, item in ipairs(run.items) do
             local total = byId[item.id]
             if total then
                 total.count = total.count + item.count
@@ -17,7 +23,7 @@ function lootHistory.combine(runs)
             end
         end
     end
-    return items
+    return items, rewardValue, valuedRuns
 end
 
 -- Keep lootCaptured while the chest is open so the remaining rewards

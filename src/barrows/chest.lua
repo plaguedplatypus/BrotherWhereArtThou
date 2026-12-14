@@ -3,6 +3,24 @@ local bosses = require("src/barrows/bosses").displayOrder
 
 local chest = {}
 
+local rewardValueID = id.Component.REWARD_CHEST__TOTAL_VALUE
+local alternateRewardValueID = id.Component.DUNGEON_DROP_CHEST__TOTAL_VALUE
+
+local function valueFromLabel(label)
+    if not label or label.type ~= ui.ComponentType.LABEL or not label.visibleGlobal then return end
+    local text = label.content:gsub("<[^>]*>", ""):lower()
+    local amount = text:match("^%s*current reward value:%s*([%d,]+)%s*$")
+    local value = amount and math.tointeger(tonumber((amount:gsub(",", ""))))
+    if value and value >= 0 then return value end
+end
+
+local function readRewardValue()
+    local label = rewardValueID and ui.Interfaces:GetComponent(rewardValueID)
+    local value = valueFromLabel(label)
+    if value ~= nil or not alternateRewardValueID then return value end
+    return valueFromLabel(ui.Interfaces:GetComponent(alternateRewardValueID))
+end
+
 local function updateSlain(entry, run)
     local changed = false
     for _, boss in ipairs(bosses) do
@@ -56,6 +74,12 @@ function chest.capture(run)
 
     local items = entry.items
     local changed = updateSlain(entry, run) or #items == 0
+    -- The label can populate after the inventory, then shrink during claims.
+    local value = readRewardValue()
+    if value and (entry.rewardValue == nil or value > entry.rewardValue) then
+        entry.rewardValue = value
+        changed = true
+    end
     for _, item in ipairs(items) do
         local count = found[item.id]
         if count and count > item.count then

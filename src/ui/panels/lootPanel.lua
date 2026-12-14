@@ -76,6 +76,11 @@ local function runTitle(entry, index)
     return title .. "  -  Brothers slain: " .. count .. "/" .. total
 end
 
+local function formatCoins(value)
+    local separated = string.format("%d", value):reverse():gsub("(%d%d%d)", "%1,")
+    return separated:gsub(",$", ""):reverse() .. " gp"
+end
+
 -- Record logical rows first. Only visible rows need native components,
 -- including when a long saved history exceeds the client's component budget.
 local function makeRows(columns)
@@ -94,14 +99,28 @@ local function makeRows(columns)
     local empty = "No Barrows chest loot recorded yet."
     if activeTab == "combined" then
         add({ title = "Current runs: " .. #runs }, titleHeight)
-        if #runs == 0 then add({ title = empty, plain = true }, titleHeight) end
-        grid(lootHistory.combine(runs))
+        local items, rewardValue, valuedRuns = lootHistory.combine(runs)
+        if #runs == 0 then
+            add({ title = empty, plain = true }, titleHeight)
+        elseif valuedRuns == 0 then
+            add({ title = "Reward value unavailable", plain = true }, titleHeight)
+        else
+            add({ title = "Total value: " .. formatCoins(rewardValue), plain = true }, titleHeight)
+            if valuedRuns < #runs then
+                add({ title = "Values recorded for " .. valuedRuns .. " of " .. #runs .. " runs", plain = true },
+                    titleHeight)
+            end
+        end
+        grid(items)
     elseif #runs == 0 then
         add({ title = empty, plain = true }, titleHeight)
     else
         for index = #runs, 1, -1 do
             local entry = runs[index]
             add({ title = runTitle(entry, index), entry = entry }, titleHeight)
+            if entry.rewardValue ~= nil then
+                add({ title = "Reward value: " .. formatCoins(entry.rewardValue), plain = true }, titleHeight)
+            end
             grid(entry.items)
             if index > 1 then
                 y = y + 10

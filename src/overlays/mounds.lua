@@ -1,49 +1,27 @@
+-- Owns the hovering surface labels, combat style icons, and tunnel markers.
 local bosses = require("src/barrows/bosses").byId
+local bossLabel = require("src/ui/components/bossLabel")
 
 local mounds = {}
 
 local moundOrder = { "verac", "dharok", "ahrim", "torag", "guthan", "karil" }
 local labelMounds = {
-    { id = "verac", mound = "verac", style = "melee" },
-    { id = "akrisae", mound = "verac", style = "magic" },
-    { id = "dharok", mound = "dharok", style = "melee" },
-    { id = "ahrim", mound = "ahrim", style = "magic" },
-    { id = "linza", mound = "ahrim", style = "melee" },
-    { id = "torag", mound = "torag", style = "melee" },
-    { id = "guthan", mound = "guthan", style = "melee" },
-    { id = "karil", mound = "karil", style = "ranged" }
+    { id = "verac", mound = "verac" },
+    { id = "akrisae", mound = "verac" },
+    { id = "dharok", mound = "dharok" },
+    { id = "ahrim", mound = "ahrim" },
+    { id = "linza", mound = "ahrim" },
+    { id = "torag", mound = "torag" },
+    { id = "guthan", mound = "guthan" },
+    { id = "karil", mound = "karil" }
 }
-local styleSprites = {
-    melee = id.Sprite.HITMARK_ICON_MELEE,
-    ranged = id.Sprite.HITMARK_ICON_RANGED,
-    magic = id.Sprite.HITMARK_ICON_MAGIC
-}
+local labelWidth, labelHeight, captionSpace = bossLabel.width, bossLabel.height, bossLabel.captionSpace
+local stackGap, moundGap = 2, 12
+local chevronLift, chevronClearance = 18, 20
 
 local run, coords, labelsRoot, labels
 local markerTime = 0
 local blinkPeriod = 0.4
-
--- Draw the red X over a slain brother's style icon and strike through its name.
-local function redLine(parent, x, y, width, height, invert)
-    local line = ui.Line.new(parent)
-    line:SetPos(x, y)
-    line:SetSize(width, height)
-    line.invert = invert or false
-    line.width = 2
-    line.colour = Vector4.new(1, 0.15, 0.15, 1)
-    line.clickthrough = true
-    return line
-end
-
--- Use the incoming combat style beside each mound name.
-local function styleIcon(parent, style)
-    local icon = ui.Sprite.new(parent)
-    icon:SetPos(1, 4)
-    icon:SetSize(16, 16)
-    icon.spriteID = styleSprites[style]
-    icon.clickthrough = true
-    return icon
-end
 
 -- Find the six surface spades and assign their tile positions to the original
 -- brothers. Akrisae and Linza share Verac's and Ahrim's mounds respectively.
@@ -99,54 +77,7 @@ local function buildLabels()
     root.clickthrough = true
     local built = {}
     for _, entry in ipairs(labelMounds) do
-        local tag = ui.Layer.new(root)
-        tag:SetSize(92, 22)
-        tag.clickthrough = true
-        tag.hidden = true
-
-        local backing = ui.Rectangle.new(tag)
-        backing:SetSize(92, 22)
-        backing.fill = true
-        backing.colour = Vector4.new(0, 0, 0, 0.30)
-        backing.clickthrough = true
-
-        local frame = ui.Rectangle.new(tag)
-        frame:SetSize(92, 22)
-        frame.fill = false
-        frame.outlineThickness = 1
-        frame.colour = Vector4.new(0.58, 0.48, 0.31, 0.75)
-        frame.clickthrough = true
-
-        local icon = styleIcon(tag, entry.style)
-
-        local name = ui.Text.new(tag)
-        name:SetPos(15, 0)
-        name:SetSize(73, 22)
-        name.content = bosses[entry.id].name
-        name.font = id.Font.MENU_FONT_SMALL
-        name:AlignTo(ui.AlignMode.CENTRE)
-        name.maxLines = 1
-        name.isShadowed = true
-        name.clickthrough = true
-
-        local marks = {
-            redLine(tag, 4, 6, 10, 10),
-            redLine(tag, 4, 6, 10, 10, true),
-            redLine(tag, 19, 11, 67, 1)
-        }
-        for _, mark in ipairs(marks) do mark.hidden = true end
-
-        local tunnel = ui.Text.new(root)
-        tunnel:SetSize(92, 16)
-        tunnel.content = "[Tunnel]"
-        tunnel.font = id.Font.MENU_FONT_SMALL
-        tunnel:AlignTo(ui.AlignMode.CENTRE)
-        tunnel.maxLines = 1
-        tunnel.isShadowed = true
-        tunnel.colour = Vector4.new(1, 0.86, 0.48, 1)
-        tunnel.clickthrough = true
-        tunnel.hidden = true
-
+        local label = bossLabel.new(root, bosses[entry.id])
         -- The game's walk chevron points at the tunnel name.
         local marker = ui.Sprite.new(root)
         marker:SetSize(38, 28)
@@ -154,10 +85,8 @@ local function buildLabels()
         marker.clickthrough = true
         marker.hidden = true
 
-        built[entry.id] = {
-            root = tag, name = name, backing = backing, frame = frame, icon = icon,
-            marks = marks, tunnel = tunnel, marker = marker
-        }
+        label.marker = marker
+        built[entry.id] = label
     end
     labels = built
     labelsRoot = root
@@ -176,6 +105,7 @@ local function draw(drawEvent)
     labelsRoot.hidden = mapOpen
     if mapOpen then return end
     local screenOrigin = parent.xyGlobal
+    local halfWidth = labelWidth / 2
     -- Match the map marker's short visible and hidden intervals.
     markerTime = (markerTime + drawEvent.timeDeltaSecs) % blinkPeriod
     for _, entry in ipairs(labelMounds) do
@@ -191,54 +121,35 @@ local function draw(drawEvent)
         -- Reserve space for the chevron and tunnel caption on shared mounds.
         local lowerSelected = (entry.id == "verac" and run.selected == "akrisae")
             or (entry.id == "ahrim" and run.selected == "linza")
-        local y = point and math.floor(point.y - screenOrigin.y
-            - (above and (lowerSelected and 76 or 56) or 34)
-            - ((selected or lowerSelected) and 18 or 0))
-        local onScreen = unlocked and pointX ~= nil and pointX >= 46
-            and pointX < parent.width - 46 and y >= 0
-            and y + (selected and 38 or 22) <= parent.height
+        local lift = labelHeight + moundGap
+        if above then
+            lift = lift + labelHeight + stackGap
+            if lowerSelected then lift = lift + chevronClearance end
+        end
+        if selected or lowerSelected then lift = lift + captionSpace end
+        local y = point and math.floor(point.y - screenOrigin.y - lift)
+        local onScreen = unlocked and pointX ~= nil and pointX >= halfWidth
+            and pointX < parent.width - halfWidth and y >= 0
+            and y + labelHeight + (selected and captionSpace or 0) <= parent.height
         if label.root.hidden == onScreen then label.root.hidden = not onScreen end
         if not onScreen then label.marker.hidden = true end
-        label.tunnel.hidden = not (onScreen and selected)
         if onScreen then
-            local x = math.floor(pointX - 46)
+            local x = math.floor(pointX - halfWidth)
             if label.root.x ~= x or label.root.y ~= y then
                 label.root:SetPos(x, y)
             end
-            if selected and (label.tunnel.x ~= x or label.tunnel.y ~= y + 22) then
-                label.tunnel:SetPos(x, y + 22)
-            end
             local slain = run.slain[entry.id] == true
-            if selected and y >= 18 then
-                if label.marker.x ~= x + 32 or label.marker.y ~= y - 18 then
-                    label.marker:SetPos(x + 32, y - 18)
+            if selected and y >= chevronLift then
+                local markerX = x + halfWidth - label.marker.width / 2
+                local markerY = y - chevronLift
+                if label.marker.x ~= markerX or label.marker.y ~= markerY then
+                    label.marker:SetPos(markerX, markerY)
                 end
                 label.marker.hidden = markerTime >= blinkPeriod / 2
             else
                 label.marker.hidden = true
             end
-            if label.slain ~= slain or label.selected ~= selected
-                or label.showCombatStyles ~= run.showCombatStyles then
-                label.slain, label.selected = slain, selected
-                label.showCombatStyles = run.showCombatStyles
-                label.name.colour = selected and Vector4.new(1, 0.92, 0.56, 1)
-                    or slain and Vector4.new(0.65, 0.63, 0.61, 1)
-                    or Vector4.new(1, 0.90, 0.68, 1)
-                label.backing.colour = selected and Vector4.new(0.42, 0.29, 0.04, 0.50)
-                    or Vector4.new(0, 0, 0, 0.30)
-                label.frame.colour = selected and Vector4.new(1, 0.78, 0.29, 1)
-                    or Vector4.new(0.58, 0.48, 0.31, 0.75)
-                label.icon.hidden = slain or not run.showCombatStyles
-                -- With style icons hidden, use the full label for the name and
-                -- keep the slain strike without an X in the empty icon space.
-                label.name:SetPos(run.showCombatStyles and 15 or 0, 0)
-                label.name:SetSize(run.showCombatStyles and 73 or 92, 22)
-                label.marks[1].hidden = not (slain and run.showCombatStyles)
-                label.marks[2].hidden = not (slain and run.showCombatStyles)
-                label.marks[3]:SetPos(run.showCombatStyles and 19 or 4, 11)
-                label.marks[3]:SetSize(run.showCombatStyles and 67 or 84, 1)
-                label.marks[3].hidden = not slain
-            end
+            bossLabel.update(label, slain, selected, run.showCombatStyles)
         end
     end
 end

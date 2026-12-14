@@ -5,11 +5,22 @@
 ### Changes
 
 - Changed background sprites for the modal window.
+- The floating slain tracker is on by default for characters without a saved setting.
+- Changed the mound labels icons for Melee, Ranged, and Magic.
+- Slain brothers use the Barrows tombstone icon on mound labels, even when combat style icons are hidden.
+- Hovering mound labels use a compact native examine frame, with each name and icon centered together and “Tunnel” centered on its own line.
 
 ### Additions
 
-- The shared legacy and stone modal frames support titleless windows and an optional close button. The titleless stone frame uses mirrored top corners, matching horizontal trim, and adjusted corner and side cap sizing.
-- The shared modal can keep a child dialog above its parent and block input to that parent while the dialog is open.
+- Sarcophagi show framed boss labels above the lids, with combat style icons, slain tombstones and strikethroughs, and a second line for the tunnel.
+- Added an optional draggable Barrows tracker with a compact boss grid, name-width strikethroughs, slain counts and live Barrows KC.
+- The floating tracker shows Linza KC beside Barrows KC when **Show Linza KC** is enabled.
+- Added a per-character Window transparency slider that fades the tracker’s background and stone trim while keeping boss status and counters visible.
+- Barrows Loot saves reward values from both chest layouts using the game’s named labels and totals them in Combined.
+
+### Fixes
+
+- Removed square markers from the Plugin Hub boss list and fitted slain strikes and tunnel highlights to the names.
 
 ## 1.2.0
 

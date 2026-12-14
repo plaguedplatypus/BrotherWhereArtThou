@@ -9,6 +9,7 @@ local loot = require("src/ui/panels/lootPanel")
 local mounds = require("src/overlays/mounds")
 local puzzle = require("src/game/puzzle")
 local sarcophagus = require("src/overlays/sarcophagus")
+local slainTracker = require("src/ui/windows/slainTracker")
 local tunnelRoutes = require("src/navigation/tunnelRoutes")
 local tunnels = require("src/overlays/tunnels")
 
@@ -21,10 +22,15 @@ local gameReady = Player.IsAvailable()
 
 local pending = {}
 
--- Persist the shared run and rebuild the dock on the next logic tick.
+local function invalidateTrackers()
+    dock.invalidate()
+    slainTracker.invalidate()
+end
+
+-- Persist the shared run and refresh its UI on the next logic tick.
 local function save()
     accountStore.save(accountKey, data)
-    dock.invalidate()
+    invalidateTrackers()
 end
 
 local function scanOverlays()
@@ -38,6 +44,7 @@ end
 local function setAccount(key)
     if key == accountKey then return end
     loot.destroy()
+    slainTracker.destroy()
     accountKey = key
     accountStore.load(data, key)
     pending = {}
@@ -60,7 +67,7 @@ local function openLoot()
     loot.open(data.lootRuns)
 end
 
-run.start(data, save, dock.invalidate, onLootChanged)
+run.start(data, save, invalidateTrackers, onLootChanged)
 dock.start(data, run.status, queue, openLoot, {
     setShowLinzaKC = function(checked)
         data.showLinzaKC = checked
@@ -69,6 +76,16 @@ dock.start(data, run.status, queue, openLoot, {
     setShowCombatStyles = function(checked)
         data.showCombatStyles = checked
         save()
+    end,
+    setShowSlainTracker = function(checked)
+        data.showSlainTracker = checked
+        save()
+    end,
+    setSlainTrackerTransparency = function(percent)
+        if percent == data.slainTrackerTransparency then return end
+        data.slainTrackerTransparency = percent
+        -- Keep the Settings page mounted while the player drags its slider.
+        accountStore.save(accountKey, data)
     end,
     resetLinzaKills = run.resetLinzaKills,
     clearLoot = function()
@@ -117,6 +134,7 @@ Event.Logic.Subscribe("barrowsTunnelLogic", function()
     dock.update()
     loot.update(data.lootRuns)
     dragCapture.update()
+    if slainTracker.update(data, run.status) then accountStore.save(accountKey, data) end
     compactTooltip.update()
     mounds.update()
     puzzle.update()
@@ -142,5 +160,6 @@ function PluginShutdown()
     tunnels.stop()
     tunnelRoutes.reset()
     loot.destroy()
+    slainTracker.destroy()
     dock.stop()
 end

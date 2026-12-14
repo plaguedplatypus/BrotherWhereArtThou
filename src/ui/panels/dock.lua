@@ -1,5 +1,5 @@
 -- Owns the Hub overview and Settings pages, including their shared scroll position.
-local bossOrder = require("src/barrows/bosses").displayOrder
+local progress = require("src/ui/components/barrowsProgress")
 local attachment = require("src/ui/components/attachment")
 local compactTooltip = require("src/ui/components/compactTooltip")
 local scrollView = require("src/ui/components/scrollView")
@@ -31,17 +31,6 @@ local function text(parent, value, x, y, width, height)
     return label
 end
 
--- Draw the red strike used for slain brothers in the dock.
-local function redLine(parent, x, y, width, height)
-    local line = ui.Line.new(parent)
-    line:SetPos(x, y)
-    line:SetSize(width, height)
-    line.invert = false
-    line.width = 2
-    line.colour = Vector4.new(1, 0.15, 0.15, 1)
-    line.clickthrough = true
-end
-
 -- Measure the icon in viewport coordinates so the tooltip follows scrolling.
 local function infoIcon(view, width, y, name, message)
     local root = view.content
@@ -66,76 +55,10 @@ local function infoIcon(view, width, y, name, message)
     end
 end
 
--- Separate the dock's brother list from its counts and quest details.
-local function divider(root, width, y)
-    local line = ui.Rectangle.new(root)
-    line:SetPos(8, y)
-    line:SetSize(width - 16, 1)
-    line.fill = true
-    line.colour = Vector4.new(0.37, 0.34, 0.29, 0.85)
-    line.clickthrough = true
-end
-
--- Show all brothers, including locked ones, with slain and tunnel marks.
-local function dockBosses(root, width, columns, rowOffset)
-    local cellWidth = math.floor((width - 16) / columns)
-    local total, slain = 0, 0
-    for index, boss in ipairs(bossOrder) do
-        local x = 8 + ((index - 1) % columns) * cellWidth
-        local y = 35 + math.floor((index - 1) / columns) * 18
-        local unlocked = boss.id ~= "akrisae" or run.showAkrisae
-        unlocked = unlocked and (boss.id ~= "linza" or run.showLinza)
-        local selected = unlocked and run.selected == boss.id
-        if unlocked then
-            total = total + 1
-            if run.slain[boss.id] then slain = slain + 1 end
-        end
-        if selected then
-            local backing = ui.Rectangle.new(root)
-            backing:SetPos(x - 3, y + 1)
-            backing:SetSize(cellWidth + 2, 16)
-            backing.fill = true
-            backing.colour = Vector4.new(0.42, 0.29, 0.04, 0.50)
-            backing.clickthrough = true
-
-            local frame = ui.Rectangle.new(root)
-            frame:SetPos(x - 3, y + 1)
-            frame:SetSize(cellWidth + 2, 16)
-            frame.fill = false
-            frame.outlineThickness = 1
-            frame.colour = Vector4.new(1, 0.78, 0.29, 1)
-            frame.clickthrough = true
-        end
-        local mark = ui.Rectangle.new(root)
-        mark:SetPos(x, y + 7)
-        mark:SetSize(4, 4)
-        mark.colour = unlocked and Vector4.new(0.92, 0.72, 0.34, 1)
-            or Vector4.new(0.45, 0.44, 0.42, 1)
-        mark.clickthrough = true
-        local label = text(root, boss.name,
-            x + 7, y, cellWidth - 7, 18)
-        label.font = id.Font.NOTO_SANS_13PT_BOLD_OUTLINE
-        label.maxLines = 1
-        label.colour = selected and Vector4.new(1, 0.92, 0.56, 1)
-            or run.slain[boss.id] and Vector4.new(0.65, 0.63, 0.61, 1)
-            or not unlocked and Vector4.new(0.55, 0.53, 0.51, 1)
-            or Vector4.new(1, 0.90, 0.68, 1)
-        if run.slain[boss.id] then
-            redLine(root, x + 7, y + 9, cellWidth - 10, 1)
-        end
-    end
-    divider(root, width, 91 + rowOffset)
-    text(root, "Brothers slain: " .. slain .. "/" .. total,
-        8, 97 + rowOffset, width - 16, 20)
-    text(root, "Creatures slain: " .. (status.creatureCount or "?"),
-        8, 118 + rowOffset, width - 16, 20)
-    divider(root, width, 140 + rowOffset)
-end
-
 -- Show quest status for the optional bosses when the game supplies it.
 local function overviewPage(view, width, columns, rowOffset)
     local root = view.content
-    dockBosses(root, width, columns, rowOffset)
+    progress.build(root, width, run, status, { columns = columns, top = 35 })
     local akrisaeStatus = "Unknown"
     if status.akrisaeQuestKnown then
         akrisaeStatus = run.showAkrisae and "Unlocked" or "Missing quest"
@@ -146,7 +69,7 @@ local function overviewPage(view, width, columns, rowOffset)
         linzaStatus = run.showLinza and "Unlocked" or "Missing quest"
     end
     text(root, "Linza: " .. linzaStatus, 8, 169 + rowOffset, width - 43, 23)
-    divider(root, width, 194 + rowOffset)
+    progress.divider(root, width, 194 + rowOffset)
     text(root, "Barrows KC: " .. (status.barrowsCount or "?"),
         8, 200 + rowOffset, width - 16, 18)
     if run.showLinzaKC then
@@ -199,8 +122,8 @@ local function buildContent()
     contentView = view
     -- Classic's narrow fixed panel needs another row for the eight brothers.
     local columns = contentParent.width < 285 and 2 or 3
-    local rowOffset = (math.ceil(#bossOrder / columns) - 3) * 18
-    local pageHeight = page == "settings" and 214 or 244 + rowOffset
+    local rowOffset = progress.gridHeight(columns) - progress.gridHeight(3)
+    local pageHeight = page == "settings" and 324 or 244 + rowOffset
     view:SetContentHeight(pageHeight)
     local width = view.contentWidth
     local owner = view.content

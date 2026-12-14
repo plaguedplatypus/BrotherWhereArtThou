@@ -4,7 +4,7 @@ local chest = require("src/barrows/chest")
 local barrowsPanel = require("src/game/barrowsPanel")
 
 local run = {}
--- The dock reads this status. A nil count means the game has yet to supply it.
+-- The dock and tracker read this status. A nil count means the game has yet to supply it.
 local status = { akrisaeQuestKnown = false, linzaQuestKnown = false }
 run.status = status
 local data, save, onStatusChanged, onLootChanged
@@ -226,6 +226,7 @@ function run.reset(hasAccount)
     waitingForReset = false
     pendingSarcophagus, sarcophagusTicks = nil, 0
     status.creatureCount, status.barrowsCount = nil, nil
+    status.trackerActive = false
 end
 
 function run.requestSync()
@@ -290,7 +291,8 @@ end
 
 -- Return true when the periodic world overlay scans are due.
 function run.update()
-    local creatures = barrowsPanel.read()
+    local creatures, trackerActive = barrowsPanel.read()
+    status.trackerActive = trackerActive == true
     if creatures ~= nil and creatures ~= status.creatureCount then
         status.creatureCount = creatures
         onStatusChanged()

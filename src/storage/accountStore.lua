@@ -21,6 +21,8 @@ function accountStore.load(data, key)
     data.showAkrisae, data.showLinza = false, false
     data.chestOpen, data.linzaKills, data.linzaCounted = false, 0, false
     data.showLinzaKC, data.showCombatStyles = true, true
+    data.showSlainTracker, data.slainTrackerPosition = true, nil
+    data.slainTrackerTransparency = 0
     data.lootRuns, data.lootCaptured = {}, false
     if not key then return end
 
@@ -39,7 +41,7 @@ function accountStore.load(data, key)
         data.linzaKills = math.floor(saved.linzaKills)
     end
     data.linzaCounted = saved.linzaCounted == true
-    -- Keep saved items and kill details as plain data, never game proxies.
+    -- Keep saved loot and kill details as plain data, never game proxies.
     if type(saved.lootRuns) == "table" then
         for _, run in ipairs(saved.lootRuns) do
             if type(run) == "table" and type(run.items) == "table"
@@ -59,6 +61,9 @@ function accountStore.load(data, key)
                         showAkrisae = run.showAkrisae == true,
                         showLinza = run.showLinza == true
                     }
+                    if type(run.rewardValue) == "number" and run.rewardValue >= 0 then
+                        entry.rewardValue = math.tointeger(run.rewardValue)
+                    end
                     for id in pairs(bosses) do
                         if run.slain[id] == true then entry.slain[id] = true end
                     end
@@ -70,6 +75,24 @@ function accountStore.load(data, key)
     data.lootCaptured = saved.lootCaptured == true
     data.showLinzaKC = saved.showLinzaKC ~= false
     data.showCombatStyles = saved.showCombatStyles ~= false
+    if type(saved.showSlainTracker) == "boolean" then
+        data.showSlainTracker = saved.showSlainTracker
+    end
+    local transparency = saved.slainTrackerTransparency
+    if type(transparency) == "number" and transparency >= 0 and transparency <= 100
+        and transparency % 1 == 0 then
+        data.slainTrackerTransparency = transparency
+    end
+    local position = saved.slainTrackerPosition
+    if type(position) == "table" then
+        local x, y = position.x, position.y
+        -- The native component position accepts non-negative screen coordinates as integers.
+        local maxCoordinate = 0x7FFFFFFF
+        if type(x) == "number" and x >= 0 and x <= maxCoordinate and x % 1 == 0
+            and type(y) == "number" and y >= 0 and y <= maxCoordinate and y % 1 == 0 then
+            data.slainTrackerPosition = { x = x, y = y }
+        end
+    end
     if type(saved.slain) == "table" then
         for id in pairs(bosses) do
             if saved.slain[id] == true then data.slain[id] = true end

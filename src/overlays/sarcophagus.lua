@@ -1,3 +1,7 @@
+-- Owns crypt name labels, slain crosses, and the tunnel highlight.
+local bosses = require("src/barrows/bosses")
+local bossLabel = require("src/ui/components/bossLabel")
+
 local sarcophagus = {}
 
 -- The client gives each sarcophagus a tile footprint but no model height.
@@ -67,8 +71,10 @@ cross.positions = {
 }
 cross.tris = { 0, 1, 2, 1, 3, 2, 4, 5, 6, 5, 7, 6 }
 
-local run, selected, tunnel, marker, caption
-local slain = {}
+local run, selected, marker
+local places, names = {}, {}
+-- Vertical spacing in fine units above the lid highlight.
+local nameClearance = 700
 local markerTime = 0
 local blinkPeriod = 0.4
 
@@ -78,7 +84,10 @@ local function brotherFor(loc)
     local parent = loc.parentConfig and loc.parentConfig.configName
     local name = config and (config:match("^BARROWS_IMP_(%u+)_SARCOPHAGUS$")
         or config:match("^MAH5_BARROW_(%u+)_SARCOPHAGUS$"))
-    if name then return name:lower() end
+    if name then
+        local brother = name:lower()
+        if bosses.byId[brother] then return brother end
+    end
 
     -- Linza's Kindred Spirits sarcophagus uses a different config family.
     -- Check its active and parent configs because a multi-loc can change after
@@ -106,46 +115,39 @@ local function placeFor(loc)
     return {
         loc = loc,
         origin = Vector3.new(x, ground + 30, z),
+        nameOrigin = Vector3.new(x, ground + 30 + boxHeight + nameClearance, z),
         size = Vector3.new(loc.width * 512, boxHeight, loc.length * 512)
     }
 end
 
--- Collect the current tunnel sarcophagus and each slain brother's sarcophagus.
+-- Collect nearby sarcophagi once for the names and world highlights.
 -- The Linza fallback below handles her shared crypt when the config lacks a name.
 function sarcophagus.scan()
-    tunnel, slain = nil, {}
+    places = {}
     selected = run.selected
     if not Player.IsAvailable() then return end
     local player = Player.GetEntity()
     if not player then return end
 
-    local findLinza = run.slain.linza == true
+    local findLinza = run.showLinza or run.slain.linza == true
     local found = LocList.Filter({
         coordGrid = player.coordGrid, range = 25, sameLevel = true,
         func = function(candidate)
             if candidate.isHidden then return false end
             local brother = brotherFor(candidate)
-            if brother then
-                return brother == selected or run.slain[brother] == true
-                    or (findLinza and brother == "ahrim")
-            end
+            if brother then return true end
             return findLinza and candidate.displayName
                 and candidate.displayName:lower():find("sarcophagus", 1, true) ~= nil
         end
     })
-    local ahrim, unknown, linzaFound = nil, {}, false
+    local unknown = {}
     for _, loc in ipairs(found) do
         local brother = brotherFor(loc)
         local place = placeFor(loc)
         if place then
-            if brother == "ahrim" then ahrim = loc end
-            if run.slain[brother] then
-                place.brother = brother
-                slain[#slain + 1] = place
-                if brother == "linza" then linzaFound = true end
-            elseif brother == selected then
-                tunnel = place
-            elseif not brother then
+            if brother then
+                places[brother] = place
+            else
                 unknown[#unknown + 1] = place
             end
         end
@@ -153,26 +155,58 @@ function sarcophagus.scan()
 
     -- Linza shares Ahrim's crypt. If her sarcophagus has no recognizable
     -- config name, the one other sarcophagus beside Ahrim is hers.
-    if findLinza and not linzaFound and ahrim and #unknown == 1 then
+    if findLinza and not places.linza and places.ahrim and #unknown == 1 then
+        local ahrim = places.ahrim.loc.coordGrid
         local loc = unknown[1].loc
-        local dx = loc.coordGrid.x - ahrim.coordGrid.x
-        local dz = loc.coordGrid.z - ahrim.coordGrid.z
+        local dx = loc.coordGrid.x - ahrim.x
+        local dz = loc.coordGrid.z - ahrim.z
         if dx * dx + dz * dz <= 20 * 20 then
-            unknown[1].brother = "linza"
-            slain[#slain + 1] = unknown[1]
+            places.linza = unknown[1]
         end
     end
 end
 
+-- Project the centre above each lid into the plugin layer, as for mound names.
+local function drawNames(parent)
+    local mapWorld = next(places)
+        and ui.Interfaces:GetComponent(id.Component.WORLDMAP_V2__GAME_WORLD)
+    local mapOpen = mapWorld and mapWorld.visibleGlobal
+    local screenOrigin = parent.xyGlobal
+    for brother, label in pairs(names) do
+        local place = places[brother]
+        local unlocked = (brother ~= "akrisae" or run.showAkrisae)
+            and (brother ~= "linza" or run.showLinza)
+        local point = not mapOpen and unlocked and place and place.loc.isValid
+            and not place.loc.isHidden and ScreenConvert.Vector3ToScreen(place.nameOrigin)
+        local onScreen = false
+        if point then
+            local slain = run.slain[brother] == true
+            local tunnel = run.selected == brother and not slain
+            local captionSpace = tunnel and bossLabel.captionSpace or 0
+            local x = math.floor(point.x - screenOrigin.x - bossLabel.width / 2)
+            -- Grow upward for the tunnel caption to preserve clearance above the lid.
+            local y = math.floor(point.y - screenOrigin.y - bossLabel.height / 2 - captionSpace)
+            onScreen = x >= 0 and x + bossLabel.width <= parent.width
+                and y >= 0 and y + bossLabel.height + captionSpace <= parent.height
+            if onScreen then
+                if label.root.x ~= x or label.root.y ~= y then label.root:SetPos(x, y) end
+                bossLabel.update(label, slain, tunnel, run.showCombatStyles)
+            end
+        end
+        if label.root.hidden == onScreen then label.root.hidden = not onScreen end
+    end
+end
+
 -- Draw red crosses for slain brothers and a filled gold box for the tunnel.
--- Its caption and chevron are separate UI components projected from the box.
+-- The chevron sits above the shared tunnel label when it is visible.
 local function draw(drawEvent)
     -- Match the map marker's short visible and hidden intervals.
     markerTime = (markerTime + drawEvent.timeDeltaSecs) % blinkPeriod
     if marker then marker.hidden = true end
-    if caption then caption.hidden = true end
-    for _, place in ipairs(slain) do
-        if place.loc.isValid and run.slain[place.brother] then
+    local parent = marker and marker.parent
+    if parent then drawNames(parent) end
+    for brother, place in pairs(places) do
+        if run.slain[brother] and place.loc.isValid then
             ShapeList.Draw({
                 shapeData = cross,
                 translation = Vector3.new(place.origin.x,
@@ -184,8 +218,8 @@ local function draw(drawEvent)
         end
     end
 
-    if not tunnel or not tunnel.loc.isValid or selected ~= run.selected
-        or run.slain[selected] then return end
+    local tunnel = places[run.selected]
+    if not tunnel or not tunnel.loc.isValid or run.slain[run.selected] then return end
 
     local origin, size = tunnel.origin, tunnel.size
 
@@ -206,31 +240,22 @@ local function draw(drawEvent)
         ignoreDepth = false
     })
 
-    if not marker or not caption then return end
-    local parent = marker.parent
     if not parent then return end
     local screenOrigin = parent.xyGlobal
-    local captionPoint = ScreenConvert.Vector3ToScreen(
-        Vector3.new(origin.x, origin.y + boxHeight * 0.5, origin.z))
-    if captionPoint then
-        local x = captionPoint.x - screenOrigin.x
-        local y = captionPoint.y - screenOrigin.y
-        if x >= 46 and x < parent.width - 46 and y >= 8
-            and y < parent.height - 8 then
-            caption:SetPos(math.floor(x - 46), math.floor(y - 8))
-            caption.hidden = false
-        end
-    end
-
-    local point = ScreenConvert.Vector3ToScreen(
-        Vector3.new(origin.x, origin.y + boxHeight + 100, origin.z))
+    local point = ScreenConvert.Vector3ToScreen(tunnel.nameOrigin)
     if not point then return end
     local x = point.x - screenOrigin.x
     local y = point.y - screenOrigin.y
-    if x < 14 or x >= parent.width - 14
+    local halfMarkerWidth = marker.width / 2
+    if x < halfMarkerWidth or x >= parent.width - halfMarkerWidth
         or y < 18 or y >= parent.height then return end
 
-    marker:SetPos(math.floor(x - 14), math.floor(y - 18))
+    -- Lift the chevron above the name when both overlays are visible.
+    local name = names[run.selected]
+    local markerY = y - 18
+    if name and not name.root.hidden then markerY = name.root.y - marker.height end
+    if markerY < 0 then return end
+    marker:SetPos(math.floor(x - halfMarkerWidth), math.floor(markerY))
     marker.hidden = markerTime >= blinkPeriod / 2
 end
 
@@ -240,11 +265,12 @@ function sarcophagus.start(data)
     Event.Draw.Subscribe("barrowsTunnelSarcophagusBox", draw)
 end
 
--- Put the tunnel chevron and caption beneath normal interface windows.
+-- Put the crypt labels and markers beneath normal interface windows.
 function sarcophagus.update()
     if selected ~= run.selected then sarcophagus.scan() end
     if marker and not ui.Interfaces:GetInterface(marker.interfaceID) then
-        marker, caption = nil, nil
+        marker = nil
+        names = {}
     end
     if marker then return end
 
@@ -256,25 +282,18 @@ function sarcophagus.update()
     marker.clickthrough = true
     marker.hidden = true
 
-    caption = ui.Text.new(parent)
-    caption:SetSize(92, 16)
-    caption.content = "[Tunnel]"
-    caption.font = id.Font.MENU_FONT_SMALL
-    caption:AlignTo(ui.AlignMode.CENTRE)
-    caption.maxLines = 1
-    caption.isShadowed = true
-    caption.colour = Vector4.new(1, 0.86, 0.48, 1)
-    caption.clickthrough = true
-    caption.hidden = true
+    for _, boss in ipairs(bosses.displayOrder) do
+        names[boss.id] = bossLabel.new(parent, boss)
+    end
 end
 
 -- Remove the world overlay and its UI labels on plugin unload.
 function sarcophagus.stop()
     Event.Draw.Unsubscribe("barrowsTunnelSarcophagusBox")
     if marker then marker:Destroy() end
-    if caption then caption:Destroy() end
-    marker, caption, tunnel = nil, nil, nil
-    slain = {}
+    for _, label in pairs(names) do label.root:Destroy() end
+    marker = nil
+    places, names = {}, {}
 end
 
 return sarcophagus
