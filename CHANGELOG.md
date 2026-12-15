@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.3
+
+### Changes
+
+- The slain tracker uses named game components to read and restore the built-in Barrows overlay across client updates.
+
 ## 1.2.2
 
 ### Changes
