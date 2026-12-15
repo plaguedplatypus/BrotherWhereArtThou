@@ -95,10 +95,10 @@ function progress.build(root, width, run, status, layout)
     local creaturesY = compact and countsY or countsY + 21
     local creatures = text(root, "", 8, creaturesY, width - 16, countHeight, counterFontID)
     local barrows, linza
-    local kcY = countsY + countHeight
+    local killCountRowY = countsY + countHeight
     if compact then
-        barrows = text(root, "", 8, kcY, width - 16, countHeight, counterFontID)
-        linza = text(root, "", 8, kcY, width - 16, countHeight, counterFontID)
+        barrows = text(root, "", 8, killCountRowY, width - 16, countHeight, counterFontID)
+        linza = text(root, "", 8, killCountRowY, width - 16, countHeight, counterFontID)
     else
         progress.divider(root, width, countsY + 43)
     end
@@ -137,12 +137,12 @@ function progress.build(root, width, run, status, layout)
             barrows.content = "Barrows KC: " .. (currentStatus.barrowsCount or "?")
             linza.content = "Linza KC: " .. data.linzaKills
             linza.hidden = not data.showLinzaKC
-            alignRight(linza, kcY)
+            alignRight(linza, killCountRowY)
         end
     end
 
     update(run, status)
-    return update, separator
+    return update, separator, killCountRowY
 end
 
 return progress

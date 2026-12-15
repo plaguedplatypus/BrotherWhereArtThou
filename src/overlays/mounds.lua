@@ -19,14 +19,14 @@ local labelWidth, labelHeight, captionSpace = bossLabel.width, bossLabel.height,
 local stackGap, moundGap = 2, 12
 local chevronLift, chevronClearance = 18, 20
 
-local run, coords, labelsRoot, labels
+local run, moundTiles, labelsRoot, labels
 local markerTime = 0
 local blinkPeriod = 0.4
 
 -- Find the six surface spades and assign their tile positions to the original
 -- brothers. Akrisae and Linza share Verac's and Ahrim's mounds respectively.
 function mounds.scan()
-    coords = nil
+    moundTiles = nil
     if not Player.IsAvailable() then return end
     local entity = Player.GetEntity()
     if not entity then return end
@@ -37,12 +37,12 @@ function mounds.scan()
 
     local spades = LocList.Filter({
         coordGrid = player, range = 50, sameLevel = true,
-        func = function(loc)
-            local tile = loc.coordGrid
+        func = function(spade)
+            local tile = spade.coordGrid
             if tile.x < 3548 or tile.x > 3583
                 or tile.z < 3270 or tile.z > 3303 then return false end
-            for _, op in pairs(loc.config.opNames) do
-                if op:find("Dig-with", 1, true) then return true end
+            for _, operationName in pairs(spade.config.opNames) do
+                if operationName:find("Dig-with", 1, true) then return true end
             end
             return false
         end
@@ -61,9 +61,9 @@ function mounds.scan()
     if spades[4].coordGrid.x > spades[5].coordGrid.x then
         spades[4], spades[5] = spades[5], spades[4]
     end
-    coords = {}
+    moundTiles = {}
     for index, id in ipairs(moundOrder) do
-        coords[id] = spades[index].coordGrid
+        moundTiles[id] = spades[index].coordGrid
     end
 end
 
@@ -110,8 +110,8 @@ local function draw(drawEvent)
     markerTime = (markerTime + drawEvent.timeDeltaSecs) % blinkPeriod
     for _, entry in ipairs(labelMounds) do
         local label = labels[entry.id]
-        local coord = coords and coords[entry.mound]
-        local point = coord and ScreenConvert.CoordGridToScreen(coord, 600)
+        local moundTile = moundTiles and moundTiles[entry.mound]
+        local point = moundTile and ScreenConvert.CoordGridToScreen(moundTile, 600)
         local pointX = point and point.x - screenOrigin.x
         local unlocked = entry.id ~= "akrisae" or run.showAkrisae
         unlocked = unlocked and (entry.id ~= "linza" or run.showLinza)

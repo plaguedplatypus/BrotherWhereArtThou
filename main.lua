@@ -68,6 +68,7 @@ local function openLoot()
 end
 
 run.start(data, save, invalidateTrackers, onLootChanged)
+slainTracker.start(queue, openLoot)
 dock.start(data, run.status, queue, openLoot, {
     setShowLinzaKC = function(checked)
         data.showLinzaKC = checked
@@ -141,8 +142,6 @@ Event.Logic.Subscribe("barrowsTunnelLogic", function()
     sarcophagus.update()
     tunnels.update()
 end)
-
-log("Breaking into the crypt!")
 
 -- Release event hooks and restore the game's Barrows panel on unload.
 function PluginShutdown()

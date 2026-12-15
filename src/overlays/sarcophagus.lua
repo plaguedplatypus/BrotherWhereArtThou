@@ -33,7 +33,7 @@ fill.tris = {
 -- Solid edge beams give both renderers the same border width. World lines
 -- appeared broad on OpenGL but nearly hairline thin on Vulkan.
 local outline = ShapeData.new()
-local outlinePositions, outlineTris = {}, {}
+local outlinePositions, outlineTriangles = {}, {}
 local beamFaces = {
     0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7,
     0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5,
@@ -55,11 +55,11 @@ for index = 1, #boxEdges, 2 do
     outlinePositions[first + 7] = Vector3.new(x1, y1, z1)
     outlinePositions[first + 8] = Vector3.new(x0, y1, z1)
     for _, face in ipairs(beamFaces) do
-        outlineTris[#outlineTris + 1] = first + face
+        outlineTriangles[#outlineTriangles + 1] = first + face
     end
 end
 outline.positions = outlinePositions
-outline.tris = outlineTris
+outline.tris = outlineTriangles
 
 local cross = ShapeData.new()
 -- Filled strokes stay broad on Vulkan, where world-space line width appears thin.
@@ -79,9 +79,9 @@ local markerTime = 0
 local blinkPeriod = 0.4
 
 -- Match a sarcophagus to its brother using the game's loc config names.
-local function brotherFor(loc)
-    local config = loc.config and loc.config.configName
-    local parent = loc.parentConfig and loc.parentConfig.configName
+local function brotherFor(sarcophagusLocation)
+    local config = sarcophagusLocation.config and sarcophagusLocation.config.configName
+    local parent = sarcophagusLocation.parentConfig and sarcophagusLocation.parentConfig.configName
     local name = config and (config:match("^BARROWS_IMP_(%u+)_SARCOPHAGUS$")
         or config:match("^MAH5_BARROW_(%u+)_SARCOPHAGUS$"))
     if name then
@@ -92,7 +92,7 @@ local function brotherFor(loc)
     -- Linza's Kindred Spirits sarcophagus uses a different config family.
     -- Check its active and parent configs because a multi-loc can change after
     -- the fight, while its displayed object remains a sarcophagus.
-    local displayName = loc.displayName
+    local displayName = sarcophagusLocation.displayName
     local isSarcophagus = displayName
         and displayName:lower():find("sarcophagus", 1, true)
     for _, source in ipairs({ config or "", parent or "" }) do
@@ -105,18 +105,18 @@ local function brotherFor(loc)
 end
 
 -- Turn a loc's tile footprint into a box centred over its stone lid.
-local function placeFor(loc)
-    local corner = loc.coordGrid:ToCoordFine(false).position
-    local x = corner.x + loc.width * 256
-    local z = corner.z + loc.length * 256
-    local ground, available = World.GetGroundHeight(loc.coordGrid.level, x, z)
+local function placeFor(sarcophagusLocation)
+    local corner = sarcophagusLocation.coordGrid:ToCoordFine(false).position
+    local x = corner.x + sarcophagusLocation.width * 256
+    local z = corner.z + sarcophagusLocation.length * 256
+    local ground, available = World.GetGroundHeight(sarcophagusLocation.coordGrid.level, x, z)
     if not available then return nil end
 
     return {
-        loc = loc,
+        loc = sarcophagusLocation,
         origin = Vector3.new(x, ground + 30, z),
         nameOrigin = Vector3.new(x, ground + 30 + boxHeight + nameClearance, z),
-        size = Vector3.new(loc.width * 512, boxHeight, loc.length * 512)
+        size = Vector3.new(sarcophagusLocation.width * 512, boxHeight, sarcophagusLocation.length * 512)
     }
 end
 
@@ -141,9 +141,9 @@ function sarcophagus.scan()
         end
     })
     local unknown = {}
-    for _, loc in ipairs(found) do
-        local brother = brotherFor(loc)
-        local place = placeFor(loc)
+    for _, sarcophagusLocation in ipairs(found) do
+        local brother = brotherFor(sarcophagusLocation)
+        local place = placeFor(sarcophagusLocation)
         if place then
             if brother then
                 places[brother] = place
@@ -157,9 +157,9 @@ function sarcophagus.scan()
     -- config name, the one other sarcophagus beside Ahrim is hers.
     if findLinza and not places.linza and places.ahrim and #unknown == 1 then
         local ahrim = places.ahrim.loc.coordGrid
-        local loc = unknown[1].loc
-        local dx = loc.coordGrid.x - ahrim.x
-        local dz = loc.coordGrid.z - ahrim.z
+        local sarcophagusLocation = unknown[1].loc
+        local dx = sarcophagusLocation.coordGrid.x - ahrim.x
+        local dz = sarcophagusLocation.coordGrid.z - ahrim.z
         if dx * dx + dz * dz <= 20 * 20 then
             places.linza = unknown[1]
         end

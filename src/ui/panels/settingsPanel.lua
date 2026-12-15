@@ -46,7 +46,7 @@ end
 
 -- Show presentation settings and saved-data controls; optional bosses follow quests.
 function settings.build(root, width, data, queue, actions)
-    option(root, width, 35, "Show Linza KC", data.showLinzaKC, queue, actions.setShowLinzaKC)
+    option(root, width, 35, "Linza KC on tracker", data.showLinzaKC, queue, actions.setShowLinzaKC)
     option(root, width, 70, "Show combat styles", data.showCombatStyles, queue, actions.setShowCombatStyles)
     option(root, width, 105, "Show slain tracker", data.showSlainTracker, queue, actions.setShowSlainTracker)
     trackerTransparency(root, width, data.slainTrackerTransparency, queue, actions.setSlainTrackerTransparency)
@@ -67,15 +67,8 @@ function settings.build(root, width, data, queue, actions)
         queue(actions.resetLinzaKills)
     end)
 
-    local count = ui.Text.new(root)
-    count:SetPos(8, 255)
-    count:SetSize(width - 16, 20)
-    count.content = "Current Linza KC: " .. data.linzaKills
-    count.font = id.Font.MUSEO_SANS_15PT_REGULAR
-    count.clickthrough = true
-
     local clearLoot = ui.Button.new(root)
-    clearLoot:SetPos(8, 291)
+    clearLoot:SetPos(8, 255)
     clearLoot:SetSize(width - 16, 26)
     clearLoot.stylesheetID = id.StyleSheet.BUTTON_DEFAULT
     clearLoot.label = "Clear loot"

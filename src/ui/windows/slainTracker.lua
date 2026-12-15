@@ -4,12 +4,39 @@ local dragCapture = require("src/ui/components/dragCapture")
 local modal = require("src/ui/components/modal")
 
 local tracker = {}
+local queue, openLoot
 local window, refreshProgress, divider
 local dragStartX, dragStartY
 local appliedTransparency
 local dirty = true
 local width, height = 308, 88
 local sideInset, topGap = 12, 2
+local lootButtonSize = 24
+
+local function addLootButton(y)
+    local owner = window
+    local x = (width - lootButtonSize) / 2
+    local button = ui.Button.new(owner.frame)
+    button:SetPos(x, y - 6)
+    button:SetSize(lootButtonSize, lootButtonSize)
+    button.stylesheetID = id.StyleSheet.BUTTON_DEFAULT
+    button.clickthrough = false
+    button:Subscribe(ui.Hook.ONBUTTONPRESSED, function()
+        queue(function()
+            if window == owner and owner.isAttached() and owner.frame.visibleGlobal then openLoot() end
+        end)
+    end)
+    local icon = ui.Sprite.new(owner.frame)
+    icon:SetPos(x + 2, y - 4)
+    icon:SetSize(lootButtonSize - 4, lootButtonSize - 4)
+    icon.spriteID = id.Sprite.RS3_MENU_ICON_BACKPACK_NORMAL
+    icon.clickthrough = true
+
+    -- Let the button receive clicks above the grip. The frame and readouts
+    -- pass all other clicks through to the grip underneath.
+    owner.frame.clickthrough = true
+    owner.moveGrip:MoveToBack()
+end
 
 local function buildContent(data, status)
     local top = window.contentTop + topGap
@@ -18,12 +45,19 @@ local function buildContent(data, status)
     content:SetPos(sideInset, top)
     content:SetSize(contentWidth, height - top - modal.borderWidth)
     content.clickthrough = true
-    refreshProgress, divider = progress.build(content, contentWidth, data, status, {
+    local killCountRowY
+    refreshProgress, divider, killCountRowY = progress.build(content, contentWidth, data, status, {
         columns = 4,
         top = 0,
         compact = true,
     })
+    -- Center the backpack vertically in the 16-unit KC row.
+    addLootButton(top + killCountRowY - 1)
     dirty = false
+end
+
+function tracker.start(queueAction, showLoot)
+    queue, openLoot = queueAction, showLoot
 end
 
 function tracker.invalidate()
@@ -85,6 +119,8 @@ function tracker.update(data, status)
     if dragCapture.isActive(window.moveGrip) then
         if not dragStartX then dragStartX, dragStartY = x, y end
     elseif dragStartX then
+        -- Drag capture raised the grip to cover the screen until release.
+        window.moveGrip:MoveToBack()
         local moved = x ~= dragStartX or y ~= dragStartY
         dragStartX, dragStartY = nil, nil
         if moved then

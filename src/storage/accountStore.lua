@@ -20,6 +20,7 @@ function accountStore.load(data, key)
     data.selected, data.slain = nil, {}
     data.showAkrisae, data.showLinza = false, false
     data.chestOpen, data.linzaKills, data.linzaCounted = false, 0, false
+    data.waitingForBarrowsReset = false
     data.showLinzaKC, data.showCombatStyles = true, true
     data.showSlainTracker, data.slainTrackerPosition = true, nil
     data.slainTrackerTransparency = 0
@@ -73,6 +74,7 @@ function accountStore.load(data, key)
         end
     end
     data.lootCaptured = saved.lootCaptured == true
+    data.waitingForBarrowsReset = saved.waitingForBarrowsReset == true
     data.showLinzaKC = saved.showLinzaKC ~= false
     data.showCombatStyles = saved.showCombatStyles ~= false
     if type(saved.showSlainTracker) == "boolean" then

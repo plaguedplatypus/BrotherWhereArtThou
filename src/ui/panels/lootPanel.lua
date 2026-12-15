@@ -147,8 +147,8 @@ local function drawGrid(canvas, row, y)
         local x = gridInset + (column - 1) * (slotSize + columnGap)
         canvas:AddSprite(x, y, slotSize, slotSize, id.Sprite.RS3_INVENTORY_SLOT, 0xFFFFFFFF)
         local item = row.items[row.firstItem + column - 1]
-        local obj = item and config.Obj.FromID(math.floor(item.id))
-        if obj then
+        local itemConfig = item and config.Obj.FromID(math.floor(item.id))
+        if itemConfig then
             local slot = ui.Layer.new(rowLayer)
             slot:SetPos(x, y)
             slot:SetSize(slotSize, slotSize)
@@ -156,12 +156,12 @@ local function drawGrid(canvas, row, y)
             local sprite = ui.Sprite.new(slot)
             sprite:SetPos(4, 4)
             sprite:SetSize(32, 32)
-            sprite:SetAssociatedObject(math.tointeger(obj.id))
+            sprite:SetAssociatedObject(math.tointeger(itemConfig.id))
             sprite.associatedObjectQuantity = math.tointeger(item.count)
             sprite.associatedObjectQuantityMode = ui.ObjectQuantityDisplayMode.MULTIPLE
             sprite.clickthrough = true
 
-            local label = (obj.name or "Unknown item") .. " x" .. item.count
+            local label = (itemConfig.name or "Unknown item") .. " x" .. item.count
             view:BindWheel(slot)
             tooltip:bindText(slot, label, {
                 maxWidth = 190, gap = 3, centerText = true,

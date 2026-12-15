@@ -18,6 +18,8 @@ local seenWidth, seenHeight
 local resizeWait = 0
 local resizeQuietTicks = 3
 local contentMissingTicks = 0
+local killCountRowHeight = 20
+local killCountDividerSpace = 8
 
 -- Make dock text click through so it cannot intercept nearby controls.
 local function text(parent, value, x, y, width, height)
@@ -72,9 +74,10 @@ local function overviewPage(view, width, columns, rowOffset)
     progress.divider(root, width, 194 + rowOffset)
     text(root, "Barrows KC: " .. (status.barrowsCount or "?"),
         8, 200 + rowOffset, width - 16, 18)
-    if run.showLinzaKC then
-        text(root, "Linza KC: " .. run.linzaKills,
-            8, 220 + rowOffset, width - 16, 18)
+    if run.showLinza then
+        local linzaSectionY = 200 + rowOffset + killCountRowHeight
+        progress.divider(root, width, linzaSectionY + 2)
+        text(root, "Linza KC: " .. run.linzaKills, 8, linzaSectionY + killCountDividerSpace, width - 16, 18)
     end
     infoIcon(view, width, 146 + rowOffset, "Akrisae", "Requires Ritual of the Mahjarrat.")
     infoIcon(view, width, 169 + rowOffset, "Linza",
@@ -123,7 +126,8 @@ local function buildContent()
     -- Classic's narrow fixed panel needs another row for the eight brothers.
     local columns = contentParent.width < 285 and 2 or 3
     local rowOffset = progress.gridHeight(columns) - progress.gridHeight(3)
-    local pageHeight = page == "settings" and 324 or 244 + rowOffset
+    local linzaSpace = run.showLinza and killCountDividerSpace + killCountRowHeight or 0
+    local pageHeight = page == "settings" and 288 or 224 + rowOffset + linzaSpace
     view:SetContentHeight(pageHeight)
     local width = view.contentWidth
     local owner = view.content
@@ -151,7 +155,7 @@ local function buildContent()
 
     -- The backpack opens a separate loot window; the settings cog still
     -- changes pages inside the Hub and becomes a back arrow there.
-    local function nav(x, spriteId, action)
+    local function addNavigationButton(x, spriteId, action)
         local button = ui.Button.new(root)
         button:SetPos(x, contentParent.height - 30)
         button:SetSize(26, 26)
@@ -166,8 +170,8 @@ local function buildContent()
         icon.spriteID = spriteId
         icon.clickthrough = true
     end
-    nav(4, id.Sprite.RS3_MENU_ICON_BACKPACK_NORMAL, openLoot)
-    nav(contentParent.width - 30, page == "settings" and id.Sprite.RS3_ICON_BACK_32PX_0
+    addNavigationButton(4, id.Sprite.RS3_MENU_ICON_BACKPACK_NORMAL, openLoot)
+    addNavigationButton(contentParent.width - 30, page == "settings" and id.Sprite.RS3_ICON_BACK_32PX_0
         or id.Sprite.RS3_ICON_PLUGIN_HUB_SETTINGS_ACTIVE, function()
         page = page == "settings" and "overview" or "settings"
         contentScroll = 0

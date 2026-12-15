@@ -151,8 +151,8 @@ function tunnelRoutes.scan(selected)
     local found = {}
     local doors = LocList.Filter({
         coordGrid = mazeCentre, range = 45, sameLevel = true,
-        func = function(loc)
-            local parent = loc.parentConfig
+        func = function(doorLocation)
+            local parent = doorLocation.parentConfig
             return parent and parent.configName:match("^BARROWS_DOOR_([A-P])_[LR]$") ~= nil
         end
     })

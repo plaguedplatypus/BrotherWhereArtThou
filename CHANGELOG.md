@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.2
+
+### Changes
+
+- The Linza KC setting now controls the floating tracker, and the Hub shows Linza KC below Barrows KC whenever she is unlocked.
+- Removed the duplicate Linza KC readout from Settings.
+- Removed the log message when enabling plugin.
+
+### Additions
+
+- The floating tracker has a backpack button for opening Barrows Loot.
+
 ## 1.2.1
 
 ### Changes

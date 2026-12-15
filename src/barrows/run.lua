@@ -14,7 +14,6 @@ local resyncIntervalTicks = 50
 local killsPerPrestige = 60000
 local syncPending = true
 local syncTicks = 0
-local waitingForReset = false
 local sarcophagusTicks = 0
 local pendingSarcophagus
 
@@ -42,7 +41,7 @@ local function clearRun()
     pendingSarcophagus = nil
     sarcophagusTicks = 0
     -- Wait for separate boss flags to clear before accepting the next run.
-    waitingForReset = true
+    data.waitingForBarrowsReset = true
     save()
 end
 
@@ -61,8 +60,15 @@ local function syncSlain()
     local changed = false
     local playerAvailable = Player.IsAvailable()
     if playerAvailable and kills ~= nil then
+        -- clearRun saw the packed flags reach zero. A later nonzero value
+        -- means a new run began, even if the plugin missed the separate resets.
+        if data.waitingForBarrowsReset
+            and (kills ~= 0 or (akrisaeKilled ~= 1 and linzaKilled ~= 1)) then
+            data.waitingForBarrowsReset = false
+            changed = true
+        end
         local chestOpen = math.floor(kills / 0x10000) % 2 == 1
-        if chestOpen and not waitingForReset and not data.chestOpen then
+        if chestOpen and not data.waitingForBarrowsReset and not data.chestOpen then
             data.chestOpen = true
             changed = true
         elseif not chestOpen and kills == 0 and data.chestOpen then
@@ -103,13 +109,9 @@ local function syncSlain()
             end
         end
     end
-    if waitingForReset then
-        if not playerAvailable or kills ~= 0
-            or akrisaeKilled == 1 or linzaKilled == 1 then
-            if changed then save() end
-            return
-        end
-        waitingForReset = false
+    if data.waitingForBarrowsReset then
+        if changed then save() end
+        return
     end
     local originalCount = 0
     for _, brother in ipairs(bosses.tunnelOrder) do
@@ -223,7 +225,6 @@ function run.reset(hasAccount)
     syncPending = hasAccount
     syncTicks = 0
     status.akrisaeQuestKnown, status.linzaQuestKnown = false, false
-    waitingForReset = false
     pendingSarcophagus, sarcophagusTicks = nil, 0
     status.creatureCount, status.barrowsCount = nil, nil
     status.trackerActive = false
@@ -270,9 +271,9 @@ function run.onMenuSelected(event)
     if entry.actionEntryType == MiniMenuEntryType.LOC
         and entry.verbText == "Search"
         and entry.subjectText:find("Sarcophagus", 1, true) then
-        local loc = entry.locData
-        if loc then
-            local configName = loc.config.configName
+        local sarcophagusLocation = entry.locData
+        if sarcophagusLocation then
+            local configName = sarcophagusLocation.config.configName
             local brother = configName:match("^BARROWS_IMP_(%u+)_SARCOPHAGUS$")
                 or configName:match("^MAH5_BARROW_(%u+)_SARCOPHAGUS$")
             local mound = brother and brother:lower()

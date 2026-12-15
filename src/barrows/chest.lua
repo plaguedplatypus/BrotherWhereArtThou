@@ -43,15 +43,15 @@ end
 -- must not erase the reward already recorded for this run.
 -- Return whether history changed and whether a new row was added.
 function chest.capture(run)
-    local invType = config.Inv.BARROWS_INV
-    local inv = invType and Inventory.Find(invType)
+    local inventoryType = config.Inv.BARROWS_INV
+    local inventory = inventoryType and Inventory.Find(inventoryType)
     -- The live Inv proxy uses isValid; the published property list also names
     -- valid, but that value is absent in the current client.
-    if not inv or not inv.isValid then return end
+    if not inventory or not inventory.isValid then return end
 
     local found, order = {}, {}
-    local slots = inv:GetSlots() or {}
-    for index = 1, inv.slotCount do
+    local slots = inventory:GetSlots() or {}
+    for index = 1, inventory.slotCount do
         local slot = slots[index]
         if slot and slot.obj and slot.obj.id > 0 and slot.count > 0 then
             local itemId = slot.obj.id
