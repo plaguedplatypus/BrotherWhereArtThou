@@ -6,8 +6,9 @@ local hoverGraceTicks = 3
 local logicTick = 0
 local hoverExpires = {}
 
--- The owner supplies attachment checks because the client can replace its UI.
-function compactTooltip.new(parent, isAttached)
+-- Create a tooltip for an owner that can detect replacement by the client.
+-- Set dismissWhenTargetUnavailable to hide immediately when the target becomes hidden or the layer detaches.
+function compactTooltip.new(parent, isAttached, options)
     local layer = ui.Layer.new(parent, parent.categoryID < 0 and 0 or nil)
     layer.hidden = true
     layer.clickthrough = true
@@ -36,7 +37,8 @@ function compactTooltip.new(parent, isAttached)
     label.alignVertical = ui.AlignMode.CENTRE
     label.clickthrough = true
     return setmetatable({
-        parent = parent, layer = layer, label = label, isAttached = isAttached
+        parent = parent, layer = layer, label = label, isAttached = isAttached,
+        dismissWhenTargetUnavailable = options and options.dismissWhenTargetUnavailable,
     }, compactTooltip)
 end
 
@@ -81,10 +83,12 @@ local function place(self, target, width, height, options)
     hoverExpires[self] = logicTick + hoverGraceTicks
 end
 
+-- Show tooltips only while the layer is attached and the target is visible.
 local function canShow(self, target)
     return self.layer and self.isAttached() and target.visibleGlobal
 end
 
+-- Measure and position a text tooltip, reusing its size until the content or width limit changes.
 local function showText(self, target, text, options)
     if not canShow(self, target) then return end
     local maxWidth = options.maxWidth
@@ -111,6 +115,7 @@ local function showText(self, target, text, options)
     place(self, target, self.width, self.height, options)
 end
 
+-- Show text immediately with an optional horizontal offset and anchor width.
 function compactTooltip:show(target, text, offsetX, anchorWidth)
     showText(self, target, text, { offsetX = offsetX, anchorWidth = anchorWidth })
 end
@@ -124,18 +129,19 @@ local function bindHover(self, target, show)
     end)
 end
 
+-- Show text on hover with an optional horizontal offset and anchor width.
 function compactTooltip:bind(target, text, offsetX, anchorWidth)
     self:bindText(target, text, { offsetX = offsetX, anchorWidth = anchorWidth })
 end
 
--- Options may specify an anchor, maximum width, gap, and text alignment.
+-- Bind text to hover with optional anchor, maximum width, gap, and alignment.
 function compactTooltip:bindText(target, text, options)
     bindHover(self, target, function()
         showText(self, target, text, options)
     end)
 end
 
--- build(layer) creates click-through children and returns an updater for value.
+-- Bind custom content to hover. build(layer) creates click-through children and returns an updater for value.
 -- The options provide the tooltip size and optional anchor and placement.
 function compactTooltip:bindContent(target, options, build, value)
     bindHover(self, target, function()
@@ -162,8 +168,16 @@ end
 function compactTooltip.update()
     logicTick = logicTick + 1
     for tooltip, expires in pairs(hoverExpires) do
-        if logicTick >= expires then tooltip:hide() end
+        if logicTick >= expires or (tooltip.dismissWhenTargetUnavailable
+            and (not tooltip.isAttached() or not tooltip.target.visibleGlobal)) then
+            tooltip:hide()
+        end
     end
+end
+
+-- Dismiss every active tooltip, such as when the client loses focus.
+function compactTooltip.hideAll()
+    for tooltip in pairs(hoverExpires) do tooltip:hide() end
 end
 
 -- Remove the expiry and destroy the layer if its owner still exists.

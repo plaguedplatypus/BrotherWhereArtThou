@@ -89,7 +89,7 @@ local titlelessBorders = {
 
 -- The tiles have transparent margins. Start the backdrop inside the artwork
 -- with a small overlap so no flat fill extends beyond the visible rim.
-local function addBackdrop(frame, style, decorations)
+local function addBackdrop(frame, style, backgroundSpriteId, decorations)
     local inset = borderWidth - 2
     local fill = ui.Rectangle.new(frame)
     fill:SetPos(inset, inset)
@@ -101,7 +101,7 @@ local function addBackdrop(frame, style, decorations)
     local texture = ui.Sprite.new(frame)
     texture:SetPos(inset, inset)
     texture:SetSize(-2 * inset, -2 * inset, 1, 1)
-    texture.spriteID = id.Sprite[style.backgroundSprite]
+    texture.spriteID = backgroundSpriteId or id.Sprite[style.backgroundSprite]
     texture.rgba = 0xFFFFFFFF
     texture.isTiling = true
     texture.clickthrough = true
@@ -234,7 +234,7 @@ local function newFrame(parent, options, style, border, onClose)
     if options.drawBackdrop then
         options.drawBackdrop(frame, borderWidth - 2, hasTitleBar and (style.headerTileHeight or headerHeight) or topInset)
     else
-        addBackdrop(frame, style, decorations)
+        addBackdrop(frame, style, options.backgroundSpriteId, decorations)
     end
     addBorder(frame, style, border, decorations)
 
@@ -352,7 +352,8 @@ end
 -- dragAnywhere = true covers the frame with the move grip for display-only windows.
 -- closeButton = false hides the close control. It is shown by default and
 -- hides the window before onClose. Set resizable = false for a fixed-size frame.
--- drawBackdrop receives the frame, inner overlap inset, and backdrop's top inset.
+-- backgroundSpriteId overrides the built-in tile. drawBackdrop takes precedence and
+-- receives the frame, inner overlap inset, and backdrop's top inset.
 -- mountUnderlay(surface) can return an input layer behind the frame.
 -- raiseHost() can bring the containing tool forward when the window is raised.
 -- Mount content on frame at contentTop or below. Use surface for screen-layer input grips.

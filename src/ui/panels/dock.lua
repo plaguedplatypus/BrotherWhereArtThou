@@ -1,5 +1,5 @@
 -- Owns the Hub overview and Settings pages, including their shared scroll position.
-local progress = require("src/ui/components/barrowsProgress")
+local progress = require("src/ui/barrowsProgress")
 local attachment = require("src/ui/components/attachment")
 local compactTooltip = require("src/ui/components/compactTooltip")
 local scrollView = require("src/ui/components/scrollView")

@@ -4,6 +4,8 @@
 
 ### Changes
 
+- Moved the Barrows progress display and boss labels out of the shared UI library to keep Barrows-specific rendering with the plugin.
+- Aligned the shared window, tooltip, drag, and scrollbar code with the other plugins while retaining the floating tracker controls and loot layouts.
 - The slain tracker uses named game components to read and restore the built-in Barrows overlay across client updates.
 
 ## 1.2.2

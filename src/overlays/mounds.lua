@@ -1,6 +1,6 @@
 -- Owns the hovering surface labels, combat style icons, and tunnel markers.
 local bosses = require("src/barrows/bosses").byId
-local bossLabel = require("src/ui/components/bossLabel")
+local bossLabel = require("src/overlays/bossLabel")
 
 local mounds = {}
 

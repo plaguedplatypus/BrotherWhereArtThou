@@ -1,5 +1,5 @@
 -- Owns the floating Barrows tracker and its drag lifecycle outside the Hub.
-local progress = require("src/ui/components/barrowsProgress")
+local progress = require("src/ui/barrowsProgress")
 local dragCapture = require("src/ui/components/dragCapture")
 local modal = require("src/ui/components/modal")
 

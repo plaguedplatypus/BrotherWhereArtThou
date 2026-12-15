@@ -1,6 +1,6 @@
 -- Owns crypt name labels, slain crosses, and the tunnel highlight.
 local bosses = require("src/barrows/bosses")
-local bossLabel = require("src/ui/components/bossLabel")
+local bossLabel = require("src/overlays/bossLabel")
 
 local sarcophagus = {}
 
