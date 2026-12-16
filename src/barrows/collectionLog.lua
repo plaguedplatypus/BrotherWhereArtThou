@@ -2,7 +2,7 @@
 local catalog = require("src/barrows/collectionLogItems")
 local collectionLog = {}
 
-local items, counters, indicesByVariable = {}, {}, {}
+local items, sections, counters, indicesByVariable = {}, {}, {}, {}
 
 -- Associate an item with a VarBit or its packed base variable.
 local function track(variable, index)
@@ -14,8 +14,14 @@ local function track(variable, index)
     indices[#indices + 1] = index
 end
 
+local section
 for index, item in ipairs(catalog) do
+    if item.section then
+        section = { title = item.section, items = {} }
+        sections[#sections + 1] = section
+    end
     items[index] = { id = item.id }
+    section.items[#section.items + 1] = items[index]
     local counter = var.VarPlayer["ITEMLOG_ITEM_BARROWS_" .. item.counter]
     if counter then
         counters[index] = counter
@@ -57,7 +63,8 @@ function collectionLog.onVarTransmit(variable)
     return changed
 end
 
--- Return the cached items and progress for display. Callers must treat items as read-only.
+-- Return the cached sections, total item count, and progress for display.
+-- Callers must treat sections and their item records as read-only.
 function collectionLog.snapshot()
     local collected, available = 0, 0
     for _, item in ipairs(items) do
@@ -67,7 +74,7 @@ function collectionLog.snapshot()
             if count > 0 then collected = collected + 1 end
         end
     end
-    return items, collected, available
+    return sections, #items, collected, available
 end
 
 return collectionLog

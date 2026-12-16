@@ -108,21 +108,29 @@ local function makeRows(columns)
     end
     local function grid(items)
         for first = 1, #items, columns do
-            add({ items = items, firstItem = first, columns = columns, showLogCounts = showLogCounts }, slotSize, rowGap)
+            local rowColumns = showLogCounts and math.min(columns, #items - first + 1) or columns
+            add({ items = items, firstItem = first, columns = rowColumns, showLogCounts = showLogCounts }, slotSize, rowGap)
         end
     end
 
     local empty = "No Barrows chest loot recorded yet."
     if showLogCounts then
-        local items, collected, available = collectionLog.snapshot()
+        local sections, totalItems, collected, available = collectionLog.snapshot()
         if available > 0 then
-            add({ title = ("Collected: %d / %d"):format(collected, #items) }, titleHeight)
+            add({ title = ("Collected: %d / %d"):format(collected, totalItems) }, titleHeight)
         end
-        if available < #items then
+        if available < totalItems then
             local message = available == 0 and "Collection log counts unavailable." or "Some item counts are unavailable."
             add({ title = message, plain = true }, titleHeight)
         end
-        grid(items)
+        for index, section in ipairs(sections) do
+            if index > 1 then
+                y = y + 5
+                add({ divider = true }, 1, 2)
+            end
+            add({ title = section.title }, titleHeight)
+            grid(section.items)
+        end
     elseif activeTab == "combined" then
         add({ title = "Current runs: " .. #runs }, titleHeight)
         local items, rewardValue, valuedRuns = lootHistory.combine(runs)
