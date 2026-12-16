@@ -1,5 +1,17 @@
 -- Provides historical loot operations on the character's saved run list.
+local trophyId = require("src/barrows/collectionLogItems").trophyId
 local lootHistory = {}
+
+-- Count Barrows chest trophies in the supplied history.
+function lootHistory.countTrophies(runs)
+    local count = 0
+    for _, run in ipairs(runs) do
+        for _, item in ipairs(run.items) do
+            if item.id == trophyId then count = count + item.count end
+        end
+    end
+    return count
+end
 
 -- Return fresh item totals in newest-first order, the sum of known reward
 -- values, and the number of runs that contributed a value.
@@ -26,9 +38,11 @@ function lootHistory.combine(runs)
     return items, rewardValue, valuedRuns
 end
 
+-- Carry the trophy count forward when deleting its history rows.
 -- Keep lootCaptured while the chest is open so the remaining rewards
 -- cannot immediately restore the history the player cleared.
 function lootHistory.clear(data)
+    data.clearedTrophyCount = data.clearedTrophyCount + lootHistory.countTrophies(data.lootRuns)
     data.lootRuns = {}
 end
 

@@ -1,5 +1,6 @@
 -- Caches the active character's Barrows collection log and refreshes it on variable updates.
-local catalog = require("src/barrows/collectionLogItems")
+local catalog = require("src/barrows/collectionLogItems").items
+local lootHistory = require("src/barrows/lootHistory")
 local collectionLog = {}
 
 local items, sections, counters, indicesByVariable = {}, {}, {}, {}
@@ -20,9 +21,10 @@ for index, item in ipairs(catalog) do
         section = { title = item.section, items = {} }
         sections[#sections + 1] = section
     end
-    items[index] = { id = item.id }
-    section.items[#section.items + 1] = items[index]
-    local counter = var.VarPlayer["ITEMLOG_ITEM_BARROWS_" .. item.counter]
+    local entry = { id = item.id, recorded = item.recorded }
+    items[index] = entry
+    section.items[#section.items + 1] = entry
+    local counter = item.counter and var.VarPlayer["ITEMLOG_ITEM_BARROWS_" .. item.counter]
     if counter then
         counters[index] = counter
         track(counter, index)
@@ -63,18 +65,23 @@ function collectionLog.onVarTransmit(variable)
     return changed
 end
 
--- Return the cached sections, total item count, and progress for display.
--- Callers must treat sections and their item records as read-only.
-function collectionLog.snapshot()
-    local collected, available = 0, 0
+-- Return display sections and official progress, with the trophy count from
+-- current and cleared chest history. Treat the returned item records as read-only.
+function collectionLog.snapshot(runs, clearedTrophyCount)
+    local total, collected, available = 0, 0, 0
     for _, item in ipairs(items) do
-        local count = item.count
-        if count ~= nil then
-            available = available + 1
-            if count > 0 then collected = collected + 1 end
+        if item.recorded then
+            item.count = clearedTrophyCount + lootHistory.countTrophies(runs)
+        else
+            total = total + 1
+            local count = item.count
+            if count ~= nil then
+                available = available + 1
+                if count > 0 then collected = collected + 1 end
+            end
         end
     end
-    return sections, #items, collected, available
+    return sections, total, collected, available
 end
 
 return collectionLog

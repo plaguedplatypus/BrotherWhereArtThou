@@ -5,6 +5,7 @@
 ### Additions
 
 - The **Log** tab in Barrows Loot groups drops by boss, shows your collection progress, and refreshes item counts when the game updates them.
+- **Other drops** shows your recorded Barrows chest trophy count and keeps it when you clear loot history.
 
 ## 1.2.3
 

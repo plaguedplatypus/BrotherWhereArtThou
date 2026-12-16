@@ -1,3 +1,4 @@
+-- Loads and saves each character's Barrows settings, run state, and loot.
 local bosses = require("src/barrows/bosses").byId
 
 local accountStore = {}
@@ -25,6 +26,7 @@ function accountStore.load(data, key)
     data.showSlainTracker, data.slainTrackerPosition = true, nil
     data.slainTrackerTransparency = 0
     data.lootRuns, data.lootCaptured = {}, false
+    data.clearedTrophyCount = 0
     if not key then return end
 
     local saved = PersistentDB:GetStructuredData(key)
@@ -42,6 +44,10 @@ function accountStore.load(data, key)
         data.linzaKills = math.floor(saved.linzaKills)
     end
     data.linzaCounted = saved.linzaCounted == true
+    if type(saved.clearedTrophyCount) == "number" then
+        local count = math.tointeger(saved.clearedTrophyCount)
+        if count and count >= 0 then data.clearedTrophyCount = count end
+    end
     -- Keep saved loot and kill details as plain data, never game proxies.
     if type(saved.lootRuns) == "table" then
         for _, run in ipairs(saved.lootRuns) do
@@ -106,6 +112,7 @@ function accountStore.load(data, key)
     end
 end
 
+-- Persist the character's record when a save key is available.
 function accountStore.save(key, data)
     if key then PersistentDB:SetStructuredData(key, data) end
 end

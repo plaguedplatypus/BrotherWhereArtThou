@@ -39,6 +39,7 @@ Use the backpack button in the Plugin Hub dock or between the floating trackerâ€
 - **Per Run** shows each recorded Barrows chest separately, newest first, with the reward value shown by the game. Hover over a run heading to see which bosses were slain.
 - **Combined** adds the saved item quantities and recorded reward values.
 - **Log** shows which Barrows drops youâ€™ve collected and how many the game has counted. Hover over any item to see its name and count.
+  **Other drops** shows the number of Barrows chest trophies recorded from chest rewards. Clearing loot history keeps that count.
 
 > Quick Loot bypasses this chest history, so open and claim from the chest normally if you want its rewards recorded.
 
@@ -74,4 +75,4 @@ This plugin requests no additional permissions.
 
 The plugin reads the character's display name, Barrows kill and creature counts, collection log item counts, relevant quest status, nearby Barrows objects and door states, the puzzle interface, and rewards shown in the Barrows chest. It uses this information to display overlays, show collection progress, and track runs.
 
-The plugin stores the character's current run, loot item IDs and quantities, chest reward values, confirmed boss kills, Linza KC, and settings in the client's local plugin database under the character display name. The plugin does not send this information to an external service or use an HTTP endpoint.
+The plugin stores the character's current run, loot item IDs and quantities, chest reward values, Barrows chest trophy count, confirmed boss kills, Linza KC, and settings in the client's local plugin database under the character display name. The plugin does not send this information to an external service or use an HTTP endpoint.

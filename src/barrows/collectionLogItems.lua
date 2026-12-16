@@ -1,6 +1,7 @@
--- Maps Barrows collection-log counters to item config IDs in display order.
+-- Lists Barrows collection-log items and unofficial drops in display order.
 -- A section field starts a new group at that item.
-return {
+local trophyId = 63092 -- CONSTRUCTION_HOUSE_FURNITURE_TROPHY_BOSS_BARROWS
+local items = {
     { counter = "AHRIM_HEAD", id = 4708, section = "Ahrim" },
     { counter = "AHRIM_BODY", id = 4712 },
     { counter = "AHRIM_LEGS", id = 4714 },
@@ -40,4 +41,7 @@ return {
     { counter = "SISTER_SHIELD", id = 37449 },
     { counter = "ADDON", id = 36156, section = "Other drops" },
     { counter = "AMULET", id = 39061 },
+    { id = trophyId, recorded = true },
 }
+
+return { items = items, trophyId = trophyId }

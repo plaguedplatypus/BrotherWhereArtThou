@@ -71,7 +71,7 @@ end
 
 -- Open Barrows Loot from the dock or floating tracker.
 local function openLoot()
-    loot.open(data.lootRuns)
+    loot.open(data.lootRuns, data.clearedTrophyCount)
 end
 
 run.start(data, save, invalidateTrackers, onLootChanged)
@@ -144,7 +144,7 @@ Event.Logic.Subscribe("barrowsTunnelLogic", function()
         pending = {}
     end
     dock.update()
-    loot.update(data.lootRuns)
+    loot.update(data.lootRuns, data.clearedTrophyCount)
     dragCapture.update()
     if slainTracker.update(data, run.status) then accountStore.save(accountKey, data) end
     compactTooltip.update()

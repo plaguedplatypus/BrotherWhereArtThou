@@ -9,7 +9,7 @@ local lootWindow = require("src/ui/windows/lootWindow")
 local scrollView = require("src/ui/components/scrollView")
 
 local loot = {}
-local window, tooltip, panel, panelAttached, view, runs
+local window, tooltip, panel, panelAttached, view, runs, clearedTrophyCount
 local dirty = false
 local activeTab, nextTab = "perRun", nil
 local tabs = {
@@ -62,7 +62,7 @@ local function clearWindow()
     clearPanel()
     if tooltip then tooltip:destroy(); tooltip = nil end
     if window then window:destroy() end
-    window, runs = nil, nil
+    window, runs, clearedTrophyCount = nil, nil, nil
     nextTab = nil
     dirty = false
     shownWidth, shownHeight, resizeWait = nil, nil, 0
@@ -115,7 +115,7 @@ local function makeRows(columns)
 
     local empty = "No Barrows chest loot recorded yet."
     if showLogCounts then
-        local sections, totalItems, collected, available = collectionLog.snapshot()
+        local sections, totalItems, collected, available = collectionLog.snapshot(runs, clearedTrophyCount)
         if available > 0 then
             add({ title = ("Collected: %d / %d"):format(collected, totalItems) }, titleHeight)
         end
@@ -209,7 +209,9 @@ local function drawGrid(canvas, row, y)
             sprite.clickthrough = true
 
             local label = itemConfig.name or "Unknown item"
-            if item.count ~= nil then
+            if item.recorded then
+                label = label .. " (recorded x" .. item.count .. ")"
+            elseif item.count ~= nil then
                 label = label .. " x" .. item.count
             else
                 label = label .. " (count unavailable)"
@@ -346,28 +348,28 @@ local function close(closedWindow)
 end
 
 -- The backpack button opens a draggable, resizable window outside the Hub.
-function loot.open(savedRuns)
+function loot.open(savedRuns, savedClearedTrophyCount)
     if window and not window.isAttached() then clearWindow() end
     if not window then
         window = lootWindow.new(close, minContentWidth)
         if not window then return end
         tooltip = compactTooltip.new(window.surface, window.isAttached)
-        runs, dirty = savedRuns, true
+        runs, clearedTrophyCount, dirty = savedRuns, savedClearedTrophyCount, true
     end
     window:show()
-    loot.update(savedRuns)
+    loot.update(savedRuns, savedClearedTrophyCount)
 end
 
 -- Resize after dragging settles. Process tab changes and row rebuilds on
 -- Logic so a panel never destroys the controls dispatching their own hooks.
-function loot.update(savedRuns)
+function loot.update(savedRuns, savedClearedTrophyCount)
     if not window then return end
     if not window.isAttached() then
         clearWindow()
         return
     end
-    if runs ~= savedRuns then
-        runs = savedRuns
+    if runs ~= savedRuns or clearedTrophyCount ~= savedClearedTrophyCount then
+        runs, clearedTrophyCount = savedRuns, savedClearedTrophyCount
         loot.resetScroll()
         dirty = true
     end
