@@ -174,15 +174,30 @@ local function syncSlain()
 end
 
 -- The Beasts counter resets at 60,000 when prestiged. Include completed
--- prestiges so this dock readout remains a lifetime Barrows Brothers KC.
-local function syncBarrowsCount()
+-- prestiges when reading the lifetime Barrows Brothers KC.
+function run.readBarrowsCount()
     local killsVar = var.VarPlayer.BSLAY_KILLS_BARROWS
     local prestigeVar = var.VarPlayer.BSLAY_PRESTIGE_BARROWS
     local kills = killsVar and killsVar.value
     local prestige = prestigeVar and prestigeVar.value
     if kills == nil or prestige == nil then return end
-    local count = kills + prestige * killsPerPrestige
-    if count ~= status.barrowsCount then
+    return kills + prestige * killsPerPrestige
+end
+
+-- Read the plugin's Linza KC, including a just-transmitted kill that the queued
+-- slain sync has yet to count. The slain sync still owns the saved increment.
+function run.readLinzaCount()
+    if not data.linzaCounted then
+        local flag = var.VarPlayer.SISTER_KILLED_LINZA
+        if flag and flag.value == 1 then return data.linzaKills + 1 end
+    end
+    return data.linzaKills
+end
+
+-- Refresh the tracker count when the game supplies a new lifetime KC.
+local function syncBarrowsCount()
+    local count = run.readBarrowsCount()
+    if count ~= nil and count ~= status.barrowsCount then
         status.barrowsCount = count
         onStatusChanged()
     end

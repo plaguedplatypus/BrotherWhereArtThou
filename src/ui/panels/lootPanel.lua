@@ -216,6 +216,14 @@ local function drawGrid(canvas, row, y)
             else
                 label = label .. " (count unavailable)"
             end
+            if item.drops then
+                local kcField = item.linza and "linzaKc" or "kc"
+                local kcLabel = item.linza and "Linza KC" or "Barrows KC"
+                local first = item.drops[1][kcField]
+                local latest = item.drops[#item.drops][kcField]
+                label = label .. "<br>First recorded " .. kcLabel .. ": " .. (first or "Unknown")
+                    .. "<br>Latest recorded " .. kcLabel .. ": " .. (latest or "Unknown")
+            end
             view:BindWheel(slot)
             tooltip:bindText(slot, label, {
                 maxWidth = 190, gap = 3, centerText = true,

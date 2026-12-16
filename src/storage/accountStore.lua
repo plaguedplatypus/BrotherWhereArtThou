@@ -1,8 +1,36 @@
 -- Loads and saves each character's Barrows settings, run state, and loot.
 local bosses = require("src/barrows/bosses").byId
+local logItems = require("src/barrows/collectionLogItems").items
 
 local accountStore = {}
 local storageName = "barrowsTunnelV1"
+
+-- Restore drop records for known log items in the order they were recorded.
+-- A record with no KC still preserves the observed item quantity.
+local function loadCollectionDrops(drops, savedDrops)
+    if type(savedDrops) ~= "table" then return end
+    for _, item in ipairs(logItems) do
+        local itemKey = tostring(item.id)
+        local savedItemDrops = item.counter and savedDrops[itemKey]
+        if type(savedItemDrops) == "table" then
+            local itemDrops = {}
+            -- Earlier Linza entries may only have a Barrows KC. Preserve the drop
+            -- quantity and leave its Linza KC unknown in that case.
+            local kcField = item.linza and "linzaKc" or "kc"
+            for _, drop in ipairs(savedItemDrops) do
+                if type(drop) == "table" then
+                    local quantity = math.tointeger(drop.quantity)
+                    if quantity and quantity > 0 then
+                        local kc = math.tointeger(drop[kcField])
+                        if kc and kc < 0 then kc = nil end
+                        itemDrops[#itemDrops + 1] = { quantity = quantity, [kcField] = kc }
+                    end
+                end
+            end
+            if #itemDrops > 0 then drops[itemKey] = itemDrops end
+        end
+    end
+end
 
 -- The self player's display name separates local saves.
 -- A name change starts a new save because no stable ID is available here.
@@ -26,11 +54,13 @@ function accountStore.load(data, key)
     data.showSlainTracker, data.slainTrackerPosition = true, nil
     data.slainTrackerTransparency = 0
     data.lootRuns, data.lootCaptured = {}, false
+    data.collectionDrops = {}
     data.clearedTrophyCount = 0
     if not key then return end
 
     local saved = PersistentDB:GetStructuredData(key)
     if type(saved) ~= "table" then return end
+    loadCollectionDrops(data.collectionDrops, saved.collectionDrops)
     if bosses[saved.selected] and saved.selected ~= "linza" then
         data.selected = saved.selected
     end

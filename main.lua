@@ -51,7 +51,7 @@ local function setAccount(key)
     slainTracker.destroy()
     accountKey = key
     accountStore.load(data, key)
-    collectionLog.reset(key ~= nil)
+    collectionLog.reset(key ~= nil, data.collectionDrops)
     pending = {}
     dock.reset()
     run.reset(key ~= nil)
@@ -114,9 +114,10 @@ Event.InventoryUpdated.Subscribe("barrowsLootUpdated", onLootInventory)
 
 Event.VarTransmit.Subscribe("barrowsTunnelKills", function(event)
     run.onVarTransmit(event, queue)
-    if accountKey and collectionLog.onVarTransmit(event.var) then
-        loot.invalidateLog()
-    end
+    if not accountKey then return end
+    local changed, dropRecorded = collectionLog.onVarTransmit(event.var, run.readBarrowsCount, run.readLinzaCount)
+    if dropRecorded then accountStore.save(accountKey, data) end
+    if changed then loot.invalidateLog() end
 end)
 Event.MiniMenuEntrySelected.Subscribe("barrowsTunnelSarcophagus", run.onMenuSelected)
 Event.GameStateChanged.Subscribe("barrowsTunnelGameState", function(event)
