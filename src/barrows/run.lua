@@ -224,7 +224,7 @@ local function checkTunnelPrompt()
 end
 
 -- Notify the controller synchronously before saving. Loot changes carry true
--- only when the capture appended a new run to the history.
+-- only when the capture appended a new run, plus any newly recorded trophies.
 function run.start(sharedData, saveRun, statusChanged, lootChanged)
     data, save, onStatusChanged, onLootChanged = sharedData, saveRun, statusChanged, lootChanged
 end
@@ -249,9 +249,10 @@ function run.requestSync()
     syncPending = true
 end
 
+-- Reconcile the active chest and save the history and its trophy KC together.
 local function captureChest()
-    local changed, newEntry = chest.capture(data)
-    if changed or newEntry then onLootChanged(newEntry) end
+    local changed, newEntry, newTrophies = chest.capture(data)
+    if changed or newEntry then onLootChanged(newEntry, newTrophies) end
     if changed then
         save()
     end

@@ -1,5 +1,5 @@
 -- Caches the active character's Barrows collection log and refreshes it on variable updates.
-local catalog = require("src/barrows/collectionLogItems").items
+local catalog = require("src/barrows/collectionLogItems")
 local lootHistory = require("src/barrows/lootHistory")
 local collectionLog = {}
 
@@ -16,13 +16,14 @@ local function track(variable, index)
     indices[#indices + 1] = index
 end
 
-local section
-for index, item in ipairs(catalog) do
+local section, trophy
+for index, item in ipairs(catalog.items) do
     if item.section then
         section = { title = item.section, items = {} }
         sections[#sections + 1] = section
     end
     local entry = { id = item.id, recorded = item.recorded, linza = item.linza }
+    if item.id == catalog.trophyId then trophy = entry end
     items[index] = entry
     section.items[#section.items + 1] = entry
     local counter = item.counter and var.VarPlayer["ITEMLOG_ITEM_BARROWS_" .. item.counter]
@@ -57,6 +58,11 @@ local function recordDrop(item, quantity, kcField, kc)
         collectionDrops[tostring(item.id)] = item.drops
     end
     item.drops[#item.drops + 1] = { quantity = quantity, [kcField] = kc }
+end
+
+-- Record new trophies from chest capture alongside the counter-based drop history.
+function collectionLog.recordTrophy(quantity, barrowsKc)
+    recordDrop(trophy, quantity, "kc", barrowsKc)
 end
 
 -- Refresh affected counters and report whether the cache or saved history changed.

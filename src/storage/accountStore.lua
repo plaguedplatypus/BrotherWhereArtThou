@@ -11,7 +11,7 @@ local function loadCollectionDrops(drops, savedDrops)
     if type(savedDrops) ~= "table" then return end
     for _, item in ipairs(logItems) do
         local itemKey = tostring(item.id)
-        local savedItemDrops = item.counter and savedDrops[itemKey]
+        local savedItemDrops = savedDrops[itemKey]
         if type(savedItemDrops) == "table" then
             local itemDrops = {}
             -- Earlier Linza entries may only have a Barrows KC. Preserve the drop

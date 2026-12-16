@@ -5,7 +5,7 @@
 ### Additions
 
 - The **Log** tab in Barrows Loot groups drops by boss, shows your collection progress, and refreshes item counts when the game updates them.
-- **Other drops** shows your recorded Barrows chest trophy count and keeps it when you clear loot history.
+- **Other drops** shows your recorded Barrows chest trophy count and its first and latest recorded Barrows KC. Clearing loot history keeps these records.
 - Hover over a collection-log item to see the first and latest kill counts recorded for its drops, including duplicates and Quick Loot. Linza drops use Linza KC.
 
 ## 1.2.3

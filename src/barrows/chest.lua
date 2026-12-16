@@ -1,5 +1,6 @@
 -- Captures chest inventory snapshots and reconciles them into the current history entry.
 local bosses = require("src/barrows/bosses").displayOrder
+local trophyId = require("src/barrows/collectionLogItems").trophyId
 
 local chest = {}
 
@@ -41,7 +42,8 @@ end
 -- Keep the largest quantity seen for each reward while the chest is open.
 -- Bank All and Take All remove items from BARROWS_INV, so later snapshots
 -- must not erase the reward already recorded for this run.
--- Return whether history changed and whether a new row was added.
+-- Return whether history changed, whether a row was added, and the number of
+-- newly recorded trophies for this chest.
 function chest.capture(run)
     local inventoryType = config.Inv.BARROWS_INV
     local inventory = inventoryType and Inventory.Find(inventoryType)
@@ -74,6 +76,7 @@ function chest.capture(run)
 
     local items = entry.items
     local changed = updateSlain(entry, run) or #items == 0
+    local newTrophies = found[trophyId] or 0
     -- The label can populate after the inventory, then shrink during claims.
     local value = readRewardValue()
     if value and (entry.rewardValue == nil or value > entry.rewardValue) then
@@ -82,6 +85,9 @@ function chest.capture(run)
     end
     for _, item in ipairs(items) do
         local count = found[item.id]
+        if item.id == trophyId then
+            newTrophies = math.max(0, newTrophies - item.count)
+        end
         if count and count > item.count then
             item.count = count
             changed = true
@@ -94,7 +100,7 @@ function chest.capture(run)
             changed = true
         end
     end
-    return changed, newEntry
+    return changed, newEntry, newTrophies
 end
 
 -- A final kill update may follow the chest inventory event. Keep only

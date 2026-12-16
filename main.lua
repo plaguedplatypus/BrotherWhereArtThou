@@ -63,8 +63,11 @@ local function queue(action)
     pending[#pending + 1] = action
 end
 
--- Refresh loot history and scroll to the newest run when one is recorded.
-local function onLootChanged(newEntry)
+-- Record trophy KC before saving the chest and refresh Barrows Loot.
+local function onLootChanged(newEntry, newTrophies)
+    if newTrophies and newTrophies > 0 then
+        collectionLog.recordTrophy(newTrophies, run.readBarrowsCount())
+    end
     if newEntry then loot.resetScroll() end
     loot.invalidate()
 end

@@ -40,7 +40,7 @@ Use the backpack button in the Plugin Hub dock or between the floating tracker�
 - **Combined** adds the saved item quantities and recorded reward values.
 - **Log** shows which Barrows drops you’ve collected and how many the game has counted. Hover over any item to see its name and count.
   For collection-log drops recorded while the plugin is running, the tooltip also shows the first and latest KC, including drops sent to the bank by Quick Loot. Linza drops use the plugin’s Linza KC.
-  **Other drops** shows the number of Barrows chest trophies recorded from chest rewards. Clearing loot history keeps that count.
+  **Other drops** shows the number of Barrows chest trophies recorded from chest rewards and their first and latest recorded Barrows KC. Clearing loot history keeps the trophy count and recorded KCs.
 
 > Quick Loot bypasses this chest history, so open and claim from the chest normally if you want its rewards recorded.
 
