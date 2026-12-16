@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+### Additions
+
+- The **Log** tab in Barrows Loot shows your collection progress and refreshes item counts when the game updates them.
+
 ## 1.2.3
 
 ### Changes

@@ -1,6 +1,7 @@
--- Owns the loot tabs, scroll positions, and display of recorded chest history.
+-- Owns the Barrows Loot tabs, scroll positions, and display of chest history and the collection log.
 local attachment = require("src/ui/components/attachment")
 local bosses = require("src/barrows/bosses").displayOrder
+local collectionLog = require("src/barrows/collectionLog")
 local compactTooltip = require("src/ui/components/compactTooltip")
 local lootHistory = require("src/barrows/lootHistory")
 local lootBossTip = require("src/ui/panels/lootBossTip")
@@ -11,8 +12,12 @@ local loot = {}
 local window, tooltip, panel, panelAttached, view, runs
 local dirty = false
 local activeTab, nextTab = "perRun", nil
-local tabs = { { key = "perRun", label = "Per Run" }, { key = "combined", label = "Combined" } }
-local scrollY = { perRun = 0, combined = 0 }
+local tabs = {
+    { key = "perRun", label = "Per Run" },
+    { key = "combined", label = "Combined" },
+    { key = "log", label = "Log" },
+}
+local scrollY = { perRun = 0, combined = 0, log = 0 }
 local shownWidth, shownHeight
 local resizeWait = 0
 local resizeQuietTicks = 3
@@ -24,16 +29,23 @@ local minContentWidth = gridWidth + scrollView.barWidth
 local titleHeight, tabsHeight = 24, 28
 local scrollStep = 36
 
+-- Queue a refresh after recorded chest history changes.
 function loot.invalidate()
     dirty = true
 end
 
--- Start a new chest or a replaced history at the top of both lists.
-function loot.resetScroll()
-    scrollY.perRun, scrollY.combined = 0, 0
-    if view and view.isAttached() then view:SetScrollPosition(0) end
+-- Queue a redraw of the selected Log tab after its cached counts change.
+function loot.invalidateLog()
+    if activeTab == "log" then dirty = true end
 end
 
+-- Start a new chest or a replaced history at the top of the history tabs.
+function loot.resetScroll()
+    scrollY.perRun, scrollY.combined = 0, 0
+    if activeTab ~= "log" and view and view.isAttached() then view:SetScrollPosition(0) end
+end
+
+-- Release the mounted tab and remember its scroll position.
 local function clearPanel()
     if tooltip then tooltip:hide() end
     if view then
@@ -45,6 +57,7 @@ local function clearPanel()
     rows, rowLayer, firstMounted, lastMounted = nil, nil, nil, nil
 end
 
+-- Release the window and discard references to its content.
 local function clearWindow()
     clearPanel()
     if tooltip then tooltip:destroy(); tooltip = nil end
@@ -59,9 +72,10 @@ end
 function loot.destroy()
     clearWindow()
     activeTab = "perRun"
-    scrollY.perRun, scrollY.combined = 0, 0
+    scrollY.perRun, scrollY.combined, scrollY.log = 0, 0, 0
 end
 
+-- Summarize the slain bosses in a saved run heading.
 local function runTitle(entry, index)
     local title = "Run " .. index
     local slain = entry.slain
@@ -76,6 +90,7 @@ local function runTitle(entry, index)
     return title .. "  -  Brothers slain: " .. count .. "/" .. total
 end
 
+-- Format a reward value with thousands separators and its gp unit.
 local function formatCoins(value)
     local separated = string.format("%d", value):reverse():gsub("(%d%d%d)", "%1,")
     return separated:gsub(",$", ""):reverse() .. " gp"
@@ -85,6 +100,7 @@ end
 -- including when a long saved history exceeds the client's component budget.
 local function makeRows(columns)
     local result, y = {}, 4
+    local showLogCounts = activeTab == "log"
     local function add(row, height, gap)
         row.y, row.bottom = y, y + height
         result[#result + 1] = row
@@ -92,12 +108,22 @@ local function makeRows(columns)
     end
     local function grid(items)
         for first = 1, #items, columns do
-            add({ items = items, firstItem = first, columns = columns }, slotSize, rowGap)
+            add({ items = items, firstItem = first, columns = columns, showLogCounts = showLogCounts }, slotSize, rowGap)
         end
     end
 
     local empty = "No Barrows chest loot recorded yet."
-    if activeTab == "combined" then
+    if showLogCounts then
+        local items, collected, available = collectionLog.snapshot()
+        if available > 0 then
+            add({ title = ("Collected: %d / %d"):format(collected, #items) }, titleHeight)
+        end
+        if available < #items then
+            local message = available == 0 and "Collection log counts unavailable." or "Some item counts are unavailable."
+            add({ title = message, plain = true }, titleHeight)
+        end
+        grid(items)
+    elseif activeTab == "combined" then
         add({ title = "Current runs: " .. #runs }, titleHeight)
         local items, rewardValue, valuedRuns = lootHistory.combine(runs)
         if #runs == 0 then
@@ -131,6 +157,7 @@ local function makeRows(columns)
     return result, y + 12
 end
 
+-- Create a text row label using the loot window's standard font.
 local function text(parent, value, x, y, width, height)
     local label = ui.Text.new(parent)
     label:SetPos(x, y)
@@ -142,6 +169,7 @@ local function text(parent, value, x, y, width, height)
     return label
 end
 
+-- Draw one row of item slots and bind its quantity tooltips.
 local function drawGrid(canvas, row, y)
     for column = 1, row.columns do
         local x = gridInset + (column - 1) * (slotSize + columnGap)
@@ -157,11 +185,27 @@ local function drawGrid(canvas, row, y)
             sprite:SetPos(4, 4)
             sprite:SetSize(32, 32)
             sprite:SetAssociatedObject(math.tointeger(itemConfig.id))
-            sprite.associatedObjectQuantity = math.tointeger(item.count)
-            sprite.associatedObjectQuantityMode = ui.ObjectQuantityDisplayMode.MULTIPLE
+            local quantity = item.count and math.tointeger(item.count)
+            if row.showLogCounts then
+                if quantity and quantity > 0 then
+                    sprite.associatedObjectQuantity = quantity
+                    sprite.associatedObjectQuantityMode = ui.ObjectQuantityDisplayMode.ALWAYS
+                else
+                    sprite.associatedObjectQuantityMode = ui.ObjectQuantityDisplayMode.NEVER
+                    sprite.alpha = 0.35
+                end
+            else
+                sprite.associatedObjectQuantity = quantity
+                sprite.associatedObjectQuantityMode = ui.ObjectQuantityDisplayMode.MULTIPLE
+            end
             sprite.clickthrough = true
 
-            local label = (itemConfig.name or "Unknown item") .. " x" .. item.count
+            local label = itemConfig.name or "Unknown item"
+            if item.count ~= nil then
+                label = label .. " x" .. item.count
+            else
+                label = label .. " (count unavailable)"
+            end
             view:BindWheel(slot)
             tooltip:bindText(slot, label, {
                 maxWidth = 190, gap = 3, centerText = true,
@@ -174,6 +218,7 @@ local function drawGrid(canvas, row, y)
     end
 end
 
+-- Draw a section heading and attach the slain-boss tooltip for saved runs.
 local function drawTitle(row, y)
     local height = row.bottom - row.y
     local label = text(rowLayer, row.title, gridInset, y,
@@ -201,6 +246,7 @@ local function firstVisible(y)
     return low
 end
 
+-- Mount the rows that intersect the viewport and move them with the scroll position.
 local function renderVisibleRows()
     local top, bottom = view.scrollY, view.scrollY + view.viewport.height
     local first = firstVisible(top)
@@ -236,6 +282,7 @@ local function renderVisibleRows()
     if rowLayer then rowLayer:SetPos(0, rows[first].y - top) end
 end
 
+-- Rebuild the tab bar and active tab within the current viewport dimensions.
 local function build(width, height)
     local wheelTarget = view and not nextTab and view.wheelTarget or nil
     clearPanel()
@@ -244,10 +291,11 @@ local function build(width, height)
     panel = ui.Layer.new(window.viewport)
     panelAttached = attachment.track(panel)
     panel:SetSize(width, height)
+    local tabGap = 4
+    local buttonWidth = math.max(1, (width - tabGap * (#tabs + 1)) // #tabs)
     for index, tab in ipairs(tabs) do
         local button = ui.Button.new(panel)
-        local buttonWidth = math.max(1, (width - 12) // 2)
-        button:SetPos(4 + (index - 1) * (buttonWidth + 4), 0)
+        button:SetPos(tabGap + (index - 1) * (buttonWidth + tabGap), 0)
         button:SetSize(buttonWidth, 24)
         button.stylesheetID = id.StyleSheet.BUTTON_DEFAULT
         button.label = tab.label
@@ -281,6 +329,7 @@ local function build(width, height)
     resizeWait, dirty = 0, false
 end
 
+-- Clear transient input and tooltips while the loot window is hidden.
 local function close(closedWindow)
     if window ~= closedWindow then return end
     nextTab = nil

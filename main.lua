@@ -1,4 +1,6 @@
+-- Coordinates Barrows tracking, account changes, interface updates, and plugin cleanup.
 local accountStore = require("src/storage/accountStore")
+local collectionLog = require("src/barrows/collectionLog")
 local lootHistory = require("src/barrows/lootHistory")
 local run = require("src/barrows/run")
 local barrowsPanel = require("src/game/barrowsPanel")
@@ -22,6 +24,7 @@ local gameReady = Player.IsAvailable()
 
 local pending = {}
 
+-- Refresh the dock and floating tracker after run state changes.
 local function invalidateTrackers()
     dock.invalidate()
     slainTracker.invalidate()
@@ -33,6 +36,7 @@ local function save()
     invalidateTrackers()
 end
 
+-- Rescan Barrows objects and the tunnel route for the current run.
 local function scanOverlays()
     mounds.scan()
     sarcophagus.scan()
@@ -47,6 +51,7 @@ local function setAccount(key)
     slainTracker.destroy()
     accountKey = key
     accountStore.load(data, key)
+    collectionLog.reset(key ~= nil)
     pending = {}
     dock.reset()
     run.reset(key ~= nil)
@@ -58,11 +63,13 @@ local function queue(action)
     pending[#pending + 1] = action
 end
 
+-- Refresh loot history and scroll to the newest run when one is recorded.
 local function onLootChanged(newEntry)
     if newEntry then loot.resetScroll() end
     loot.invalidate()
 end
 
+-- Open Barrows Loot from the dock or floating tracker.
 local function openLoot()
     loot.open(data.lootRuns)
 end
@@ -98,6 +105,7 @@ mounds.start(data)
 sarcophagus.start(data)
 tunnels.start(data)
 
+-- Capture reward inventory updates for the current character.
 local function onLootInventory(event)
     if accountKey then run.onLootInventory(event) end
 end
@@ -106,6 +114,9 @@ Event.InventoryUpdated.Subscribe("barrowsLootUpdated", onLootInventory)
 
 Event.VarTransmit.Subscribe("barrowsTunnelKills", function(event)
     run.onVarTransmit(event, queue)
+    if accountKey and collectionLog.onVarTransmit(event.var) then
+        loot.invalidateLog()
+    end
 end)
 Event.MiniMenuEntrySelected.Subscribe("barrowsTunnelSarcophagus", run.onMenuSelected)
 Event.GameStateChanged.Subscribe("barrowsTunnelGameState", function(event)
